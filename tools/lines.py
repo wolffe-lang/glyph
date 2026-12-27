@@ -37,20 +37,30 @@ def clusters(text):
 
 
 class Face:
-    def __init__(self, font, size):
+    def __init__(self, font, size, even=False):
         self.f, self.s, self.e = font, max(64, min(131072, size)), font.em
+        self.digits = {font.glyph(c) for c in range(48, 58)}
+        self.room = max(font.advance[g] for g in self.digits) if even else None
 
     def glyphs(self, text):
-        return [0 if ord(c) in SHOWN else self.f.glyph(ord(c)) for c in text if ord(c) not in SILENT]
+        """[(glyph, whether it is a digit to be made even)]"""
+        return [(0 if ord(c) in SHOWN else self.f.glyph(ord(c)), self.room is not None and c in "0123456789") for c in text if ord(c) not in SILENT]
 
     def missing(self, text):
-        return sum(g == 0 for g in self.glyphs(text))
+        return sum(g == 0 for g, _ in self.glyphs(text))
 
     def shape(self, text):
-        """[(glyph, x, y)] in units, and the pen at the end."""
+        """[(glyph, x, y, where its room begins)] in units, and the pen at the end."""
         f, pen, out = self.f, 0, []
         seen, base = [None] * len(f.kern), None
-        for g in self.glyphs(text):
+        for g, even in self.glyphs(text):
+            if even:
+                own = f.advance[g]
+                at = pen + half(self.room - own, 2)
+                out.append((g, at, 0, pen))
+                seen, base = [None] * len(f.kern), (g, at)
+                pen += self.room
+                continue
             for k, (flags, which, rules) in enumerate(f.kern):
                 if f.unseen(flags, which, g):
                     continue
@@ -59,9 +69,9 @@ class Face:
                 seen[k] = g
             if f.marks.get(g) == 3:
                 at = f.spot(base[0], g) if base else None
-                out.append((g, base[1] + at[0], at[1]) if at else (g, pen, 0))
+                out.append((g, base[1] + at[0], at[1], pen) if at else (g, pen, 0, pen))
                 continue
-            out.append((g, pen, 0))
+            out.append((g, pen, 0, pen))
             base = (g, pen)
             pen += f.advance[g]
         return out, pen
@@ -87,7 +97,7 @@ class Face:
         for c in clusters(text):
             before, pen = self.shape(sofar)
             new = self.shape(sofar + c)[0][len(before):]
-            first = next((x for g, x, _ in new if self.f.marks.get(g) != 3), pen)
+            first = next((x for g, _, _, x in new if self.f.marks.get(g) != 3), pen)
             out.append((len(sofar.encode()), first))
             sofar += c
         return out + [(len(text.encode()), self.shape(text)[1])]

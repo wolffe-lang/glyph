@@ -22,11 +22,15 @@ All of a line is added up in the font's units, in whole numbers. The pen starts 
    is no such glyph, at the pen. It takes no width.
 3. Any other glyph goes at the pen, and its advance is added.
 
+**Even digits**, an option of a face, for numbers that change in place. Each of `0` to `9` takes the room of the widest of the ten, and stands in its middle, `half((widest - own) / 2)` further
+right. No kerning lookup adds anything for a pair with a digit in it: a digit counts as seen by none, and what was seen before it is forgotten. So numbers of as many digits are
+equally wide, whatever they are and whatever stands beside them.
+
 A size `S` is in 1/64 pixel for each em of `E` units, from 64 to 131072; other sizes count as the nearest of these. A place of `u` units is `half(u * S / (64 * E))` whole pixels. A **width** is rounded up, and never below 0.
 Something **fits** in `w` pixels if `u * S <= w * 64 * E`: nothing is rounded before it is compared.
 
 - `ascent` is the ascent as a place; `line_height`, ascent less descent as a place, at least 1.
-- **Clusters** are those of UAX 29. A caret stands before a cluster, where its first glyph that is not a mark goes, or at the pen if it has none; or at the end. A byte
+- **Clusters** are those of UAX 29. A caret stands before a cluster, where the room of its first glyph that is not a mark begins, or at the pen if it has none; or at the end. A byte
   inside a cluster means the cluster's beginning; one outside the text, the nearer end.
 - `byte_at` answers the caret nearest to a place; of two as near, the later.
 
