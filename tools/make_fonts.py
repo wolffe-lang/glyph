@@ -336,6 +336,18 @@ def sound():
     }
 
 
+def large():
+    """A square of 32,767 units at A; the same with an advance of 1 at U+2500, so that a cell stretches it 32,767 times; half a cell at U+2501
+    and U+2592; and a line of 32,767 by 1 at the hyphen."""
+    huge = simple([square(0, 0, 32767)])
+    glyphs = [GLYPHS[0], (1000, huge), (1, huge), (500, simple([square(0, -200, 250)])),
+              (1000, simple([[(0, 0, 1), (0, 1, 1), (32767, 1, 1), (32767, 0, 1)]]))]
+    loca, glyf = outlines(glyphs)
+    letters = {0x2D: 4, 0x30: 3, 0x41: 1, 0x2500: 2, 0x2501: 3, 0x2592: 3}
+    return file(tables(loca=loca, glyf=glyf, maxp=u32(0x00010000) + u16(len(glyphs)), hhea=hhea(len(glyphs)), cmap=cmap((3, 1, map4(letters))),
+                       hmtx=b"".join(u16(a, 0) for a, _ in glyphs), GPOS=None, GDEF=None))
+
+
 def forged():
     """name: (file, the answer to `font`, or to `outline N` when that is what is wrong)"""
     out = {}

@@ -42,7 +42,16 @@ The glyphs and their places in units are those of [LINES.md](LINES.md). A line b
 
 - A cell is as wide as the digit `0`, as a place in whole pixels and at least 1, as high as a line, and its baseline is a line's.
 - A cluster is laid out as a line. With `w` the place of its width, it begins `half((256 columns wide - w) / 128)` quarters from the cell's left edge, and is cut to the cell.
-- If its first character is missing, the frame goes from 1 pixel inside the left edge to 1 pixel inside the right, and nothing else of the cluster is drawn.
+- If its first character is missing, or its picture is, the frame goes from 1 pixel inside the left edge to 1 pixel inside the right, and nothing else of the cluster is drawn.
 - **U+2500 to U+259F**, lines and blocks, are stretched so that neighbours meet: a doubled point goes to `x = half(128 X W / A)` and `y = half(128 (2 up - Y) high / (up - down))`, with `W` the cell's pixels across, all its columns, `A` the glyph's advance, and `up`
-  and `down` the font's ascent and descent. Nothing is fitted, and the picture is the cell. This needs an advance above 0 and an ascent above the descent.
-- **The shades U+2591, U+2592 and U+2593** cover every pixel of the cell by 64, 128 and 191, if the font has them. A font makes them of dots, which do not fall on pixels.
+  and `down` the font's ascent and descent. Nothing is fitted, and the picture is the cell. If a point lands more than 32,768 pixels from the corner, the glyph is drawn as missing. This needs an advance above 0 and an ascent above the descent.
+- **The shades U+2591, U+2592 and U+2593** cover every pixel of the cell by 64, 128 and 191, if the font has them. A font makes them of dots, which do not fall on pixels. Light ink strengthens them like all coverage.
+
+## What is kept
+
+A picture is made once for each face, glyph, quarter (or cell, if stretched) and for dark or light ink, and kept. It counts as its pixels and 64 bytes more. A book keeps at most as many bytes as it is told, 2 MiB if it is told nothing: before a
+picture is added, those used longest ago go until it fits. One that is larger than the whole room is drawn and not kept. So the room changes how long drawing takes, never what is drawn. A glyph that cannot be drawn is remembered as such and counted once
+for each way.
+
+**Draw where no `region` is open that ends before the book does.** Pictures are memory of the C library, taken by pigment. wolf's checked machine and its interpreter count such memory as the open region's and refuse every use after the region is gone. Lines whose pictures
+are all kept already, or none of whose pictures are kept, may be drawn anywhere.
