@@ -354,6 +354,84 @@ def large():
                        hmtx=b"".join(u16(a, 0) for a, _ in glyphs), GPOS=None, GDEF=None))
 
 
+WOVEN = "AVBovabcdefgh-. \u2026\u0301\u0308017\u2500\u2501\u2588\u2592"
+
+
+def woven(r):
+    """A font whose tables are all in order and whose contents are as odd as they may be, which random damage hardly ever makes: `r` is a random.Random.
+
+    - Glyphs made of parts of parts: chains of up to 60, trees, rings and loose heaps; scaled by up to 2 and down to nothing, turned over, moved as
+      far as a number goes, and hung on points that are there or not.
+    - Contours of no curve point, of one point, of points that lie on each other; glyphs of no contour.
+    - Advances of nothing and of 65,535; an ascent below the descent; heights of letters that are equal, the wrong way round or below 0.
+    - Several kerning lookups that pass over marks, letters or nothing, with the largest values both ways, and accents hung far away.
+    """
+    em = r.choice((16, 33, 100, 1000, 1000, 1000, 2048, 16384))
+    plan = r.choice(("heap",) * 6 + ("chain",) * 3 + ("tree",) * 2 + ("doubling",))
+    count = 60 if plan == "doubling" else r.randrange(5, 40)
+    if plan == "tree":
+        count = 40 if r.random() < 0.05 else 8
+    span = r.choice((em, em, 3 * em, 16383))
+    numbers = (0, 0, 1, -1, em, -em, 127, -128, 32767, -32768)
+
+    def shape():
+        contours = []
+        for _ in range(r.choice((0, 1, 1, 1, 2, 3))):
+            on = r.choice((0, 0.5, 0.8, 1))
+            points = [(r.randint(-span // 4, span), r.randint(-span // 4, span), int(r.random() < on)) for _ in range(r.choice((1, 2, 3, 3, 4, 5, 8)))]
+            contours.append(points + points[:1] if r.random() < 0.1 else points)
+        return simple(contours, wide=r.random() < 0.3)
+
+    def piece(i):
+        to = i + 1 if plan != "heap" else r.randrange(i + 1, count)
+        if r.random() < 0.004:
+            to = r.choice((i, max(1, i - 1), count, 65535))
+        near2 = 32767 / 16384
+        one = (lambda: r.choice((near2, -2))) if plan == "doubling" else (lambda: r.choice((near2, -2, 1, -1, 0, 0.5, 1 / 16384, r.uniform(-2, 1.99))))
+        scale = None if plan != "doubling" and r.random() < 0.4 else tuple(one() for _ in range(1 if plan == "doubling" else r.choice((1, 2, 4))))
+        flags = r.choice((0, 0, 0x800, 0x1000, 0x1800, 0x204, 0x410))
+        if plan != "doubling" and r.random() < 0.05:
+            return part(to, r.randrange(4), r.randrange(3), scale=scale, points=True, flags=flags, small=r.random() < 0.5)
+        if r.random() < 0.3:
+            return part(to, r.randint(-128, 127), r.randint(-128, 127), scale=scale, flags=flags, small=True)
+        far = r.choice((0, 0, 0, 1)) if plan == "doubling" else 1
+        return part(to, far * r.choice((*numbers, r.randint(-em, em))), far * r.choice((*numbers, r.randint(-em, em))), scale=scale, flags=flags)
+    glyphs = []
+    for i in range(count):
+        made = 0 < i < count - 1 and r.random() < (0.5 if plan == "heap" else 0.99)
+        pieces = 2 if plan == "tree" else 1 if plan in ("chain", "doubling") else r.randrange(1, 4)
+        body = parts(*(piece(i) for _ in range(pieces))) if made else shape()
+        glyphs.append((r.choice((0, 1, em // 2, em // 2, em, r.randrange(2 * em), 65535 if r.random() < 0.2 else em)), body))
+    loca, glyf = outlines(glyphs)
+    letters = {ord(c): r.randrange(count) if r.random() < 0.8 else min(1, count - 1) for c in WOVEN}
+    small, tall = r.choice(((em // 2, em * 7 // 10),) * 4 + ((em, em), (em, em // 2), (-em, em), (1, 2), (0, 0), (32767, 32767), (em // 2, 32767)))
+    ascent, descent = r.choice(((em * 4 // 5, -em // 5),) * 4 + ((0, 0), (5, 5), (-em, em), (32767, -32768), (1, 0)))
+    those = range(1, count)
+    sort = {g: r.choice((1, 1, 1, 2, 3)) for g in those if r.random() < 0.9} or {1: 1}
+    some = lambda n: sorted(r.sample(those, min(len(those), n)))
+    value = lambda: r.choice((0, -em // 10, em // 10, -em, -32768, 32767, r.randint(-em, em)))
+    lookups = []
+    for _ in range(r.randrange(0, 4)):
+        rules = []
+        for _ in range(r.randrange(1, 3)):
+            if r.random() < 0.5:
+                rules.append(pairs1({a: {b: value() for b in some(5)} for a in some(6)}))
+            else:
+                rules.append(pairs2(some(9), {g: r.randrange(3) for g in some(9)}, {g: r.randrange(3) for g in some(9)}, [[value() for _ in range(3)] for _ in range(3)]))
+        flag = r.choice((0, 0, 2, 4, 8, 8, 16))
+        lookups.append(lookup(2, flag, *rules, set_=0 if flag == 16 else None))
+    kerns = list(range(len(lookups)))
+    accents = [g for g in sort if sort[g] == 3]
+    others = [g for g in those if g not in accents]
+    if accents and others:
+        spot = lambda: (r.choice((*numbers, r.randint(-em, em))), r.choice((*numbers, r.randint(-em, em))))
+        lookups.append(lookup(4, 0, marks({g: (r.randrange(2), *spot()) for g in accents}, {g: [spot() if r.random() < 0.9 else None for _ in range(2)] for g in others}, 2)))
+    features = ([("kern", kerns)] if kerns else []) + ([("mark", [len(lookups) - 1])] if len(lookups) > len(kerns) else [])
+    return file(tables(loca=loca, glyf=glyf, maxp=u32(0x00010000) + u16(count), head=head(em=em), hhea=hhea(count, ascent, descent), cmap=cmap((3, 1, map4(letters))),
+                       hmtx=b"".join(u16(a, 0) for a, _ in glyphs), os2=os2(small, tall), GPOS=gpos(features, lookups) if lookups else None,
+                       GDEF=gdef(sort, sets=[accents or [1]])))
+
+
 def forged():
     """name: (file, the answer to `font`, or to `outline N` when that is what is wrong)"""
     out = {}
