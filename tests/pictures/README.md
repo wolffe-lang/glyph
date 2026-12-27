@@ -15,5 +15,6 @@ change. `tools/make-pictures --png DIR` enlarges them to look at, which somebody
 | `room N`, `stats` | how many bytes of pictures to keep; how many are kept, their bytes, how many were made and dropped, and how many glyphs are bad |
 | `again N X BASE T` | a line once, and N times more in scratch memory: how much the calls leave there |
 | `inside N X BASE T`, `many N X BASE T` | the same without asking; a line N times, in no scratch memory |
+| `within N X BASE T` | a line N times in scratch memory, with no picture of it made before |
 
 After a `text` the library also says which part it may have changed. In a text, `\N;` is the character with the number N. Names that begin with `small.` use only the made fonts and run on every engine.

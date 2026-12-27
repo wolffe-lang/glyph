@@ -230,6 +230,25 @@ fn main() -> int {
                     assert(r.w >= 0)
                 }
             },
+            "within" => {
+                let w = words_of(rest, 3)
+                let s = plain(w[3])
+                region scratch {
+                    for i in 0..number(w[0]) {
+                        let r = glyph.draw(
+                            mut b,
+                            a,
+                            number(w[1]),
+                            number(w[2]),
+                            mut k,
+                            face,
+                            s,
+                            ink,
+                        )
+                        assert(r.w >= 0)
+                    }
+                }
+            },
             _ => {},
         }
     }

@@ -369,7 +369,10 @@ def rows():
                                        "inside 2 4 14 cAa", "text 4 14 acA", "stats"], True, {})
     out["cache.order"] = ("drawing", [*order, "room 300", "stats", "text 4 14 A", "stats", "room 0", "stats", "text 4 14 A", "stats", "room -5", "stats"], True, {})
     out["draw.steady"] = ("drawing", [x for room, how, n, size in ((1 << 21, "again", 300, 832), (200000, "many", 300, 25600), (0, "again", 300, 25600)) for x in (
-        f"scene steady@{room}", f"room {room}", "picture 60 60 BGRX #ffffff", f"font Inter-Regular {size}", "ink #336699", "text 0 40 MW@8", f"{how} {n} 0 40 MW@8")], False, {})
+        f"scene steady@{room}", f"room {room}", "picture 60 60 BGRX #ffffff", f"font Inter-Regular {size}", "ink #336699", "text 0 40 MW@8", f"{how} {n} 0 40 MW@8")]
+                          # Pictures first made in scratch memory of the caller's are there after it is gone. When the checked machine knows that (wolf-lang#1576),
+                          # this belongs in `draw.scratch`, on all engines.
+                          + ["scene steady.first@", "room 0", "room 2097152", "picture 60 60 BGRX #ffffff", "font Inter-Regular 832", "ink #336699", "within 2 0 40 MW@8", "text 0 40 MW@8"], False, {})
     opens = [n for n in bad if not bad[n][1].startswith("fault")]
     # Just below and just above the most pixels of a glyph and its longest side, its edge in sight; and a cell that stretches a point too far.
     fonts["large"] = make_fonts.large()

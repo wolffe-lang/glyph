@@ -324,9 +324,9 @@ def draw(scene, fonts, plain, said=None, shelf=None):
             shelf.shrink(0)
         elif word == "stats":
             said.append(f"stats {len(shelf.kept)} {sum(shelf.kept.values())} {shelf.made} {shelf.dropped} {len(shelf.bad)}")
-        elif word in ("again", "inside", "many"):
+        elif word in ("again", "inside", "many", "within"):
             count, x, base, text = rest.split(" ", 3)
-            for _ in range(int(count) + (word != "many")):
+            for _ in range(int(count) + (word not in ("many", "within"))):
                 before = [row[:] for row in c.px]
                 c.text(p, int(x), int(base), plain(text), ink)
                 if c.px == before and word != "inside":
