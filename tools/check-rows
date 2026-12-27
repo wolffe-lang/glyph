@@ -3,8 +3,8 @@
 
     python3 -I tools/check-rows [--engine native|checked|lupin] [--tree DIR] [--row NAME ...]
 
-A row is a file of questions about fonts or lines of text. The library answers them in tests/read and tests/lines, on each engine,
-and tools/reader.py and tools/lines.py, which share nothing with it, answer the same. Every line must agree. The forged fonts have a
+A row is a file of questions about fonts or lines of text, or of scenes to draw. The library answers them in tests/read, tests/lines and
+tests/drawing, on each engine, and tools/reader.py, tools/lines.py and tools/pictures.py, which share nothing with it, answer the same. Every line must agree. The forged fonts have a
 third answer, worked out by hand; the fonts that ship have one from outside, recorded in tests/shaped.txt.
 
     native    the release build, all questions
@@ -25,6 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lines as layout  # noqa: E402
 import make_fonts  # noqa: E402
+import pictures  # noqa: E402
 import reader  # noqa: E402
 from said import errors  # noqa: E402
 
@@ -32,7 +33,18 @@ ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / ".work" / "rows"
 SECONDS = 300
 FUZZ = 2000
-PROGRAMS = ("read", "lines")
+PROGRAMS = ("read", "lines", "drawing")
+DRAWN_FUZZ = 300
+# The most memory that drawing may take, in MiB. The row `draw.steady` makes many times this much in pictures. The other two read a hundred
+# fonts and more into one book, which takes about half of what they may.
+MEMORY = 64
+FONTS_TOO = {"draw.forged": 256, "draw.fuzz": 256}
+# Run by a small process of its own: on Linux a program starts with the peak of the one that started it.
+WATCH = """import os, resource, subprocess, sys
+p = subprocess.Popen(sys.argv[1:])
+_, status, used = os.wait4(p.pid, 0)
+print('peak', used.ru_maxrss // (1 << 20 if sys.platform == 'darwin' else 1 << 10), file=sys.stderr)
+sys.exit(os.waitstatus_to_exitcode(status) & 255)"""
 
 
 def tool(name):
@@ -151,6 +163,65 @@ def line_answers(asks, fonts):
                 if moved:
                     out.append(f"kerned {ord(a)}: " + " ".join(f"{ord(b)}:{v}" for b, v in moved))
     return out + ["DONE"]
+
+
+# ---- scenes
+
+def scenes():
+    out = {}
+    for line in (ROOT / "tests/pictures/scenes.txt").read_text().split("\n"):
+        if line.startswith("scene "):
+            out[line[6:]] = own = [line]
+        elif line and line[0] != "#":
+            own.append(line)
+    return out
+
+
+def scene_answers(asks, fonts):
+    """What drawing the scenes answers. A picture that is stored is taken from its file; the others are drawn here."""
+    made = {}
+
+    def font(name):
+        if name not in made:
+            made[name] = reader.Font(fonts[name])
+        return made[name]
+    out, shelf, own = [], pictures.Shelf(), []
+    for ask in [*asks, "scene"]:
+        if own and ask.startswith("scene"):
+            said = []
+            c = pictures.draw(own[1:], font, plain, said, shelf)
+            out.append(own[0])
+            if c:
+                kept = ROOT / "tests/pictures" / f"{own[0][6:].split('@')[0]}.px"
+                text = kept.read_text() if kept.exists() else pictures.written(c)
+                head, *rest = text.split("\n")[:-1]
+                # Room and the numbers of a book may be asked before the picture begins.
+                before = next(i for i, x in enumerate(own) if x.startswith("picture")) - 1
+                early = sum(x == "stats" for x in own[1:before + 1])
+                out += [*said[:early], head, *said[early:], *rest]
+            else:
+                out += said
+            own = []
+        own.append(ask)
+    return out + ["DONE"]
+
+
+def random_scenes(count, names, seed, sizes, rooms, letters):
+    """Scenes of a few lines each, in one book, so that pictures of many faces come and go."""
+    r = random.Random(seed)
+    out = []
+    for i in range(count):
+        out += [f"scene random-{seed}-{i}", f"room {r.choice(rooms)}"]
+        w, h = r.randrange(1, 70), r.randrange(1, 40)
+        out.append(f"picture {w} {h} {r.choice(('BGRA', 'BGRX'))} #{r.randrange(1 << 32):08x}")
+        for _ in range(r.randrange(1, 5)):
+            even = " even" if r.random() < 0.2 else ""
+            out += [f"font {r.choice(names)} {r.choice(sizes)}{even}", f"ink #{r.randrange(1 << 24):06x}{r.choice(('ff', 'ff', '80', '01', '00'))}"]
+            if r.random() < 0.3:
+                out.append(f"area {r.randrange(-9, w)} {r.randrange(-9, h)} {r.randrange(0, w + 9)} {r.randrange(0, h + 9)}")
+            text = spelled("".join(r.choice(letters) for _ in range(r.randrange(1, 9))))
+            out += [f"{r.choice(('text', 'text', 'cells'))} {r.randrange(-20, w)} {r.randrange(-5, h + 9)} {text}", "stats"]
+    return out
 
 
 # ---- the rows
@@ -280,6 +351,39 @@ def rows():
     texts = ask(["width"], mixed_texts(400))
     out["width"] = ("lines", [x for n in ("plain", "far", "bare", "digits", *sorted(ship)) for e in ("", " even") for x in (f"font {n} {64 * reader.Font(fonts[n]).em}{e}", *texts)], False, {})
     out["width.small"] = ("lines", [x for e in ("", " even") for x in (f"font digits 64000{e}", *texts[:60])], True, {})
+    # Drawing. The names in `ship` have pictures that are looked at; the made fonts reach what those do not have.
+    table = scenes()
+    for name, lines_ in table.items():
+        out[f"picture.{name}"] = ("drawing", lines_, name.startswith("small."), {})
+    again = [x for room in (0, 700, 6000, 1 << 21) for name, lines_ in table.items() for x in (f"scene {name}@{room}", f"room {room}", *lines_[1:], "stats")]
+    out["cache.same"] = ("drawing", again, False, {})
+    letters = "AVovacbedg.-\u2026A\u0301o\u0308 Z\t\u2500\u2502\u2588\u2592\u2591\u4e2d17"
+    out["draw.random"] = ("drawing", random_scenes(400, ["plain", "digits", "old", "far", "bare", *sorted(ship)], 1, (64, 300, 700, 832, 1111, 2047, 2048, 2500), (0, 300, 900, 4000, 99999), letters), False, {})
+    out["draw.small"] = ("drawing", random_scenes(12, ["plain", "digits"], 2, (300, 832), (0, 300, 900), letters), True, {})
+    # One picture after another is used, so that each number says which one went.
+    order = ["scene order", "room 700", "picture 40 20 BGRX #ffffff", "font plain 832", "ink #000000"]
+    for ch in "AcaAbAcaAAdbcAaeo.A":
+        order += [f"text 4 14 {ch}", "stats"]
+    # Lines whose pictures are kept, and then lines whose pictures are not, in the caller's own scratch memory; and once more after that is gone.
+    out["draw.scratch"] = ("drawing", ["scene scratch", "picture 40 20 BGRX #ffffff", "font plain 832", "ink #000000", "inside 2 4 14 Aca", "text 4 14 acA", "stats", "room 0",
+                                       "inside 2 4 14 cAa", "text 4 14 acA", "stats"], True, {})
+    out["cache.order"] = ("drawing", [*order, "room 300", "stats", "text 4 14 A", "stats", "room 0", "stats", "text 4 14 A", "stats", "room -5", "stats"], True, {})
+    out["draw.steady"] = ("drawing", [x for room, how, n, size in ((1 << 21, "again", 300, 832), (200000, "many", 300, 25600), (0, "again", 300, 25600)) for x in (
+        f"scene steady@{room}", f"room {room}", "picture 60 60 BGRX #ffffff", f"font Inter-Regular {size}", "ink #336699", "text 0 40 MW@8", f"{how} {n} 0 40 MW@8")], False, {})
+    opens = [n for n in bad if not bad[n][1].startswith("fault")]
+    # Just below and just above the most pixels of a glyph and its longest side, its edge in sight; and a cell that stretches a point too far.
+    fonts["large"] = make_fonts.large()
+    out["draw.large"] = ("drawing", ["scene large@", "picture 40 40 BGRX #ffffff", "ink #803000", "font large 3968", "text -2010 2040 A", "font large 4096", "text -2080 2100 A",
+                                     "font large 64000", "text -32750 3 -", "font large 65536", "text -33540 9 -", "font large 832", "cells 2 20 \\9472;\\9473;\\9618;", "stats"], False, {})
+    out["draw.forged"] = ("drawing", [x for n in opens for x in (f"scene {n}@", "picture 60 30 BGRX #ffffff", f"font {n} 832", "ink #000000", "text 2 14 ABVo", "cells 2 15 Ao\\9472;\\9618;", "stats")], False, {})
+    readable = []
+    for i in range(DRAWN_FUZZ):
+        try:
+            reader.Font(fonts[f"fuzz-{i}"])
+            readable.append(f"fuzz-{i}")
+        except reader.Fault:
+            pass
+    out["draw.fuzz"] = ("drawing", [x for n in readable for x in (f"scene {n}@", "picture 60 30 BGRA #00000000", f"font {n} 832", "ink #ffffff", "text 2 14 AVobedgZ", f"cells 2 15 A\\769;o\\9472;\\9474;", "stats")], False, {})
     # Asked at one unit a pixel, and answered by another program besides.
     recorded, name = {}, None
     for x in (ROOT / "tests/shaped.txt").read_text().split("\n"):
@@ -306,8 +410,9 @@ def stage(tree, fonts):
         (home / "fonts").mkdir(parents=True)
         shutil.copy(ROOT / "tests" / program / "main.lu", home / "main.lu")
         (home / "glyph").symlink_to(tree)
+        (home / "pigment").symlink_to(ROOT / ".deps" / "pigment")
         for name, data in fonts.items():
-            if program == "read" or not name.startswith("fuzz"):
+            if program == "read" or not name.startswith("fuzz") or program == "drawing" and int(name[5:]) < DRAWN_FUZZ:
                 (home / "fonts" / f"{name}.ttf").write_bytes(data)
 
 
@@ -323,7 +428,7 @@ def observe(engine, program, name, want):
     digest is that of `want`, that is what it printed."""
     asks = f"{name}.asks"
     if engine == "native":
-        args = ["./main.bin", asks]
+        args = ["./main.bin", asks] if program != "drawing" else [sys.executable, "-I", "-c", WATCH, "./main.bin", asks]
     elif engine == "lupin":
         args = [tool("lupin"), "run", "main.lu", asks]
     else:
@@ -334,6 +439,11 @@ def observe(engine, program, name, want):
         return "", f"more than {SECONDS} s"
     # Read as bytes, since a font's name may hold a carriage return, which text mode would change.
     said, trouble = got.stdout.decode("utf-8", "replace"), got.stderr.decode("utf-8", "replace")
+    if program == "drawing" and engine == "native":
+        trouble, _, peak = trouble.rpartition("peak ")
+        most = FONTS_TOO.get(name, MEMORY)
+        if int(peak) > most:
+            return said, f"{peak.strip()} MiB of memory, more than {most}"
     if engine != "checked":
         return said, f"exit {got.returncode} {trouble[-300:].strip()}".strip()
     lines = [x for x in said.split("\n") if x.startswith("{")]
@@ -371,13 +481,16 @@ def against_hand(lines, by_hand):
 def second_opinion(name, program, asks, fonts):
     """The second reader's answers, kept for the next run under a digest of all they come from: never anything of the library."""
     h = hashlib.sha256("\n".join([program, *asks]).encode())
-    for f in ("check-rows", "reader.py", "lines.py"):
+    for f in ("check-rows", "reader.py", "lines.py", *(("pictures.py",) if program == "drawing" else ())):
         h.update((ROOT / "tools" / f).read_bytes())
+    if program == "drawing":
+        for f in sorted((ROOT / "tests/pictures").glob("*.px")):
+            h.update(f.name.encode() + f.read_bytes())
     for x in sorted({y.split()[1] for y in asks if y.startswith(("font ", "cut ", "open "))} & set(fonts)):
         h.update(x.encode() + hashlib.sha256(fonts[x]).digest())
     kept = ROOT / ".work" / "answers" / f"{name}-{h.hexdigest()[:24]}.json"
     if not kept.exists():
-        got = "\n".join((answers if program == "read" else line_answers)(asks, fonts)).split("\n")
+        got = "\n".join({"read": answers, "lines": line_answers, "drawing": scene_answers}[program](asks, fonts)).split("\n")
         kept.parent.mkdir(parents=True, exist_ok=True)
         kept.write_text(json.dumps(got))
     return json.loads(kept.read_text())
@@ -390,6 +503,8 @@ def main():
     p.add_argument("--row", action="append")
     a = p.parse_args()
     engines = a.engine or ["native", "checked", "lupin"]
+    if subprocess.run([sys.executable, "-I", ROOT / "tools/fetch-pigment", "--check"]).returncode != 0:
+        return 1
     table, fonts = rows()
     listed = [x for x in (ROOT / "tests/rows.txt").read_text().split("\n") if x and x[0] != "#"]
     failures = [f"row {x} is {'not listed' if x in table else 'listed and missing'} in tests/rows.txt" for x in sorted(set(table) ^ set(listed))]
@@ -415,7 +530,7 @@ def main():
                 wrong.append(f"ended with {end}")
             if lines != want:
                 k = next((i for i, (x, y) in enumerate(zip(lines, want)) if x != y), min(len(lines), len(want)))
-                near = next((x for x in reversed(want[:k + 1]) if x.startswith(("font", "cut"))), "")
+                near = next((x for x in reversed(want[:k + 1]) if x.startswith(("font", "cut", "scene"))), "")
                 got = lines[k][:160] if k < len(lines) else "nothing"
                 wanted = want[k][:160] if k < len(want) else "nothing"
                 wrong.append(f"line {k + 1} of {len(want)}, under {near[:40]!r}: got {got!r}, want {wanted!r}")

@@ -1,0 +1,241 @@
+//! Draws the scenes a file holds: `main FILE`. tests/pictures/README.md says what the lines mean.
+
+use glyph
+use pigment
+
+// Text in a scene: any character that is not plain is written as its number between `\` and `;`.
+fn plain(s: str) -> str {
+    var out = ""
+    var number: int = -1
+    for ch in s.chars() {
+        let c = ch as int
+        if number >= 0 {
+            if c == 59 {
+                out = "{out}{number as char}"
+                number = -1
+            } else {
+                number = number * 10 + c - 48
+            }
+        } else if c == 92 {
+            number = 0
+        } else {
+            out = "{out}{ch}"
+        }
+    }
+    out
+}
+
+// Words with a space between each two, put together two by two.
+fn joined(take words: List[str]) -> str {
+    var from = words
+    while from.len > 1 {
+        var next = List[str]()
+        var i: int = 0
+        while i + 1 < from.len {
+            (mut next).push("{from[i]} {from[i + 1]}")
+            i += 2
+        }
+        if i < from.len { (mut next).push(copy from[i]) }
+        from = next
+    }
+    if from.len == 0 then "" else copy from[0]
+}
+
+fn hexed(word: int) -> str {
+    let digits = "0123456789abcdef"
+    var out = ""
+    for i in 0..8 {
+        let d = word >> 28 - 4 * i & 15
+        out = "{out}{digits[d..d + 1]}"
+    }
+    out
+}
+
+// The picture as text: a line for each row, equal neighbours written once with their count.
+fn show(b: pigment.Bitmap) {
+    for y in 0..pigment.height(b) {
+        region one {
+            var out = List[str]()
+            var x: int = 0
+            while x < pigment.width(b) {
+                let v = pigment.pixel(b, x, y)
+                var n: int = 1
+                while x + n < pigment.width(b) && pigment.pixel(b, x + n, y) == v { n += 1 }
+                (mut out).push(if n > 1 then "{n}*{hexed(v)}" else hexed(v))
+                x += n
+            }
+            let said = joined(take out)
+            print(said)
+        }
+    }
+}
+
+fn number(s: str) -> int {
+    s.to_int() else 0
+}
+
+fn is_wide(cp: int) -> bool {
+    cp >= 0x1100 && cp <= 0x115f || cp >= 0x2e80 && cp <= 0xffdc || cp >= 0x1f300
+}
+
+// Draw a text into cells, one or two for each cluster.
+fn put_cells(
+    mut b: pigment.Bitmap,
+    a: pigment.Area,
+    x: int,
+    y: int,
+    mut k: glyph.Book,
+    face: int,
+    s: str,
+    ink: pigment.Color,
+) {
+    let size = glyph.cells(k, face)
+    var at = x
+    var i: int = 0
+    while i < s.len {
+        let next = glyph.next_cluster(s, i)
+        var columns: int = 0
+        for ch in s[i..next].chars() {
+            if columns == 0 { columns = if is_wide(ch as int) then 2 else 1 }
+        }
+        glyph.draw_cell(mut b, a, at, y, mut k, face, s[i..next], columns, ink)
+        at += columns * size.wide
+        i = next
+    }
+}
+
+// The words of a line, and after them, if the line has more, all the rest as one.
+fn words_of(s: str, count: int) -> List[str] {
+    var out = List[str]()
+    var from: int = 0
+    var i: int = 0
+    for c in s.bytes() {
+        if c as int == 32 && out.len < count {
+            (mut out).push(s[from..i])
+            from = i + 1
+        }
+        i += 1
+    }
+    (mut out).push(s[from..s.len])
+    out
+}
+
+fn main() -> int {
+    let args = env_args()
+    let text = fs_read_text(args[0]) else |_| ""
+    var k = glyph.book()
+    var names = List[str]()
+    var fonts = List[int]()
+    var face: int = 0
+    var ink = pigment.rgb(0, 0, 0)
+    var b = pigment.bitmap(1, 1, pigment.BGRA) else |_| { return 1 }
+    var a = pigment.area(b)
+    var open = false
+    for line in text.lines() {
+        let l = words_of(line, 1)
+        let word = if l[0] == "inside" then "again" else copy l[0]
+        let rest = if l.len > 1 then copy l[1] else ""
+        match word {
+            "scene" => {
+                if open { show(b) }
+                open = false
+                print("scene {rest}")
+            },
+            "picture" => {
+                let w = words_of(rest, 3)
+                let format = if w[2] == "BGRA" then pigment.BGRA else pigment.BGRX
+                let last = b
+                pigment.end_bitmap(take last)
+                b = pigment.bitmap(number(w[0]), number(w[1]), format) else |_| { return 1 }
+                a = pigment.area(b)
+                let all = pigment.rect(0, 0, number(w[0]), number(w[1]))
+                pigment.fill(mut b, a, all, pigment.hex(w[3]) else |_| { return 1 })
+                open = true
+                print("{w[0]}x{w[1]} {w[2]}")
+            },
+            "font" => {
+                let w = words_of(rest, 2)
+                var font: int = -1
+                for i in 0..names.len {
+                    if names[i] == w[0] { font = fonts[i] }
+                }
+                if font < 0 {
+                    let bytes = fs_read_bytes("fonts/{w[0]}.ttf") else |_| List[byte]()
+                    font = glyph.read_font(mut k, take bytes) else |_| { return 1 }
+                    (mut names).push(copy w[0])
+                    (mut fonts).push(font)
+                }
+                face = glyph.face(mut k, font, number(w[1]))
+                if w.len > 2 { face = glyph.even_digits(mut k, face) }
+            },
+            "ink" => { ink = pigment.hex(rest) else |_| { return 1 } },
+            "area" => {
+                let w = words_of(rest, 3)
+                let r = pigment.rect(number(w[0]), number(w[1]), number(w[2]), number(w[3]))
+                a = pigment.clipped(pigment.area(b), r)
+            },
+            "text" => {
+                let w = words_of(rest, 2)
+                let r = glyph.draw(
+                    mut b,
+                    a,
+                    number(w[0]),
+                    number(w[1]),
+                    mut k,
+                    face,
+                    plain(w[2]),
+                    ink,
+                )
+                print("drew {r.x} {r.y} {r.w} {r.h}")
+            },
+            "cells" => {
+                let w = words_of(rest, 2)
+                put_cells(mut b, a, number(w[0]), number(w[1]), mut k, face, plain(w[2]), ink)
+            },
+            "room" => glyph.set_room(mut k, number(rest)),
+            "stats" => {
+                let s = glyph.stats(k)
+                print("stats {s.kept} {s.bytes} {s.made} {s.dropped} {s.bad}")
+            },
+            "again" => {
+                // Drawn once, and N times more in scratch memory, which has to be empty after it.
+                let w = words_of(rest, 3)
+                let s = plain(w[3])
+                let r = glyph.draw(mut b, a, number(w[1]), number(w[2]), mut k, face, s, ink)
+                assert(r.w >= 0)
+                var kept: int = 0
+                region watch {
+                    for i in 0..number(w[0]) {
+                        let r = glyph.draw(
+                            mut b,
+                            a,
+                            number(w[1]),
+                            number(w[2]),
+                            mut k,
+                            face,
+                            s,
+                            ink,
+                        )
+                        assert(r.w >= 0)
+                    }
+                    kept = region_bytes(watch)
+                }
+                if l[0] == "again" { print("again {kept}") }
+            },
+            "many" => {
+                let w = words_of(rest, 3)
+                let s = plain(w[3])
+                for i in 0..number(w[0]) {
+                    let r = glyph.draw(mut b, a, number(w[1]), number(w[2]), mut k, face, s, ink)
+                    assert(r.w >= 0)
+                }
+            },
+            _ => {},
+        }
+    }
+    if open { show(b) }
+    pigment.end_bitmap(take b)
+    glyph.end_book(take k)
+    print("DONE")
+    0
+}
