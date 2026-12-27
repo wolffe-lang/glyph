@@ -5,6 +5,7 @@ pkg {
 
     capabilities: [ffi, fs],
 
-    // The library that draws. tools/fetch-pigment puts it there, at the commit in pins/pigment.
-    deps: { pigment: { path: ".deps/pigment" } },
+    // The library that draws, beside glyph: wolf refuses a second copy of a package, so a program that uses both keeps both in one directory,
+    // and pigment at the commit in pins/pigment. glyph's own tests take it from .deps/, where tools/fetch-pigment puts it.
+    deps: { pigment: { path: "../pigment" } },
 }
