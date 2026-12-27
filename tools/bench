@@ -29,11 +29,12 @@ def main():
     WORK.mkdir(parents=True)
     shutil.copy(ROOT / "bench/main.lu", WORK)
     (WORK / "glyph").symlink_to(a.tree.resolve())
+    (WORK / "pigment").symlink_to(ROOT / ".deps" / "pigment")
     got = subprocess.run([(ROOT / ".wolf-bin/bin/wolf").resolve(), "build", "--release", "main.lu", "-o", "main.bin"], cwd=WORK, capture_output=True, text=True)
     if got.returncode != 0:
         print(got.stdout + got.stderr)
         return 1
-    ran = subprocess.run(["./main.bin", a.font.resolve()], cwd=WORK, capture_output=True, text=True)
+    ran = subprocess.run(["./main.bin", a.font.resolve(), ROOT / "fonts/jetbrains-mono/JetBrainsMono-Regular.ttf"], cwd=WORK, capture_output=True, text=True)
     print(ran.stdout, end="")
     if ran.returncode != 0 or not a.check:
         return ran.returncode

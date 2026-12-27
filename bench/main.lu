@@ -2,6 +2,7 @@
 //! one slower.
 
 use glyph
+use pigment
 use std.fs
 use std.time
 
@@ -47,6 +48,54 @@ fn best(
     least
 }
 
+// A screen of 2560 x 1440 pixels full of text at 13 pixels, over paper that is there: as lines, or cell by cell. The least of five turns, its
+// pictures kept from the turn before; or, `cold`, each turn with pictures to make.
+fn screen(mut dst: pigment.Bitmap, mut k: glyph.Book, face: int, cells: bool, cold: bool) -> int {
+    let ink = pigment.rgb(205, 214, 244)
+    let all = pigment.area(dst)
+    let line = "The quick brown fox jumps over the lazy dog, twice; Report draft 7 (copy) of 2026-12-27.tar.gz && "
+    var text = ""
+    while glyph.measure(k, face, text) < 2560 { text = "{text}{line}" }
+    let size = glyph.cells(k, face)
+    let high = glyph.line_height(k, face)
+    let up = glyph.ascent(k, face)
+    var least: int = -1
+    for turn in 0..6 {
+        if cold {
+            glyph.set_room(mut k, 0)
+            glyph.set_room(mut k, 2097152)
+        }
+        let t = time.monotonic_ns()
+        if cells {
+            for row in 0..1440 / size.high {
+                for i in 0..2560 / size.wide {
+                    let at = (row * 7 + i) % line.len
+                    let c = line[at..at + 1]
+                    glyph.draw_cell(
+                        mut dst,
+                        all,
+                        i * size.wide,
+                        row * size.high,
+                        mut k,
+                        face,
+                        c,
+                        1,
+                        ink,
+                    )
+                }
+            }
+        } else {
+            for row in 0..1440 / high {
+                let r = glyph.draw(mut dst, all, 0, row * high + up, mut k, face, text, ink)
+                assert(r.w > 0)
+            }
+        }
+        let took = time.monotonic_ns() - t
+        if (turn > 0 || cold) && (least < 0 || took < least) { least = took }
+    }
+    least
+}
+
 fn main() -> int {
     let args = env_args()
     let b = fs.read_bytes(args[0]) else |_| List[byte]()
@@ -87,5 +136,18 @@ fn main() -> int {
     print("shorten {short / 1000} us, for 50 names in the middle")
     print("caret {carets / 1000} us, for 50 names")
     print("lines {broken / 1000} us, for one name in three lines")
+    let mono = glyph.open_font(mut k, args[1]) else |_| {
+        print("FAIL the second font cannot be used")
+        return 1
+    }
+    let fixed = glyph.face(mut k, mono, 832)
+    var dst = pigment.bitmap(2560, 1440, pigment.BGRX) else |_| { return 1 }
+    print("screen {screen(mut dst, mut k, face, false, false) / 1000} us, full of lines")
+    print(
+        "screen_cold {screen(mut dst, mut k, face, false, true) / 1000} us, and its pictures made",
+    )
+    print("cells {screen(mut dst, mut k, fixed, true, false) / 1000} us, a screen of a terminal")
+    pigment.end_bitmap(take dst)
+    glyph.end_book(take k)
     if seen == 0 then 1 else 0
 }

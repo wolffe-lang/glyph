@@ -113,6 +113,7 @@ def main():
         home.mkdir(parents=True)
         shutil.copy(ROOT / "tests" / program / "main.lu", home)
         (home / "glyph").symlink_to(a.tree.resolve())
+        (home / "pigment").symlink_to(ROOT / ".deps" / "pigment")
         got = subprocess.run([R.tool("wolf"), "build", "--release", "main.lu", "-o", "main.bin"], cwd=home, capture_output=True, text=True)
         if got.returncode != 0:
             print(got.stdout + got.stderr)
