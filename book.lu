@@ -49,6 +49,8 @@ struct Face {
     font: int,
     size: int,
     even: int,
+    // Worked out once: a terminal asks for them at every cell.
+    cell: Cells,
 }
 
 // What a font says, laid out so that measuring a text looks things up and searches for nothing. A list of 100,000 names is measured at once.
@@ -152,7 +154,7 @@ pub fn has_glyph(k: Book, font: int, cp: int) -> bool {
 pub fn face(mut k: Book, font: int, size: int) -> int {
     assert(font >= 0 && font < k.fonts.len)
     let s = if size < 64 then 64 else if size > 131072 then 131072 else size
-    number_of(mut k, Face { font: font, size: s, even: -1 })
+    number_of(mut k, font, s, -1)
 }
 
 /// The same face with digits that all take the same room, for numbers that change in place. Nothing is kerned to a digit.
@@ -163,15 +165,23 @@ pub fn even_digits(mut k: Book, face: int) -> int {
         let a = k.fonts[c.font].advance[glyph_of(k.fonts[c.font], cp)]
         if a > widest { widest = a }
     }
-    number_of(mut k, Face { font: c.font, size: c.size, even: widest })
+    number_of(mut k, c.font, c.size, widest)
 }
 
-fn number_of(mut k: Book, c: Face) -> int {
+fn number_of(mut k: Book, font: int, size: int, even: int) -> int {
     for i in 0..k.faces.len {
-        if k.faces[i].font == c.font && k.faces[i].size == c.size && k.faces[i].even == c.even then return i
+        if k.faces[i].font == font && k.faces[i].size == size && k.faces[i].even == even then return i
     }
-    (mut k.faces).push(copy c)
+    let cell = cell_of(k.fonts[font], size)
+    (mut k.faces).push(Face { font: font, size: size, even: even, cell: cell })
     k.faces.len - 1
+}
+
+fn cell_of(f: sfnt.Font, size: int) -> Cells {
+    let wide = place(f, size, f.advance[glyph_of(f, 48)])
+    let high = place(f, size, f.ascent - f.descent)
+    let base = place(f, size, f.ascent)
+    Cells { wide: if wide < 1 then 1 else wide, high: if high < 1 then 1 else high, base: base }
 }
 
 // Whole pixels, for a place in units.
@@ -192,13 +202,10 @@ fn across(f: sfnt.Font, size: int, units: int) -> int {
 
 /// Pixels from the top of a line to its baseline.
 pub fn ascent(k: Book, face: int) -> int {
-    let c = copy k.faces[face]
-    place(k.fonts[c.font], c.size, k.fonts[c.font].ascent)
+    k.faces[face].cell.base
 }
 
 /// Pixels from the top of a line to the top of the next.
 pub fn line_height(k: Book, face: int) -> int {
-    let c = copy k.faces[face]
-    let h = place(k.fonts[c.font], c.size, k.fonts[c.font].ascent - k.fonts[c.font].descent)
-    if h < 1 then 1 else h
+    k.faces[face].cell.high
 }
