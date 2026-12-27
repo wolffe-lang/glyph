@@ -32,6 +32,8 @@ jobs:
         run: python3 -I tools/check-rows
       - name: plants
         run: python3 -I tools/check-plants
+      - name: speed
+        run: python3 -I tools/bench --check
 
   # The released compiler cannot build programs on Linux arm64 yet (wolf-lang#614). Its checked machine and the
   # interpreter run there, so the answers are held to the same rows on that processor too.

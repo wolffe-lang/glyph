@@ -69,6 +69,21 @@ fn main() -> int {
     print("open {open / 1000} us")
     print("names {all / 1000} us, for {NAMES} of about 26 characters")
     print("names_even {evened / 1000} us, the same with even digits")
+    // Names as other systems write them: one letter that is not plain, accents that stand by themselves, no plain letter, and none that
+    // the font has.
+    let kinds = ["one", "accents", "cyrillic", "missing"]
+    let texts = [
+        "Résumé to AVA (copy).pdf",
+        "Re\u{301}sume\u{301} a\u{300} la Cafe\u{301} (copy).pdf",
+        "Приложение к договору 7 ГАУ",
+        "报告草稿最终版副本二〇二六年十二月",
+    ]
+    for i in 0..4 {
+        var other = List[str]()
+        for n in 0..1000 { (mut other).push("{n} {texts[i]}") }
+        let took = best(1, b, mut k, face, other, mut seen)
+        print("names_{kinds[i]} {took / 1000} us, for as many, such as {texts[i]}")
+    }
     print("shorten {short / 1000} us, for 50 names in the middle")
     print("caret {carets / 1000} us, for 50 names")
     print("lines {broken / 1000} us, for one name in three lines")
