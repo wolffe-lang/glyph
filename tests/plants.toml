@@ -420,3 +420,10 @@ file = "draw.lu"
 within = "pub fn draw_cell("
 edits = [["let start = sfnt.half(256 * wide - far, 128)", "let start = far - far"]]
 red = ["cache.same", "draw.forged", "draw.random", "draw.small", "picture.cells.26", "picture.small.cells"]
+
+[[plant]]
+name = "take an even digit for the accent that the font calls it"
+file = "line.lu"
+within = "pub(pkg) fn placed("
+edits = [["k.faces[face].even >= 0 && is_digit(cp) || ", ""]]
+red = ["even.accents"]

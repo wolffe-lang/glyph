@@ -379,7 +379,7 @@ pub(pkg) fn placed(k: Book, face: int, s: str) -> List[Placed] {
         if is_silent(cp) { continue }
         let g = glyph_of(k.fonts[font], cp)
         write(k.fonts[font], mut p, cp)
-        if !sfnt.is_mark(k.fonts[font], g) {
+        if k.faces[face].even >= 0 && is_digit(cp) || !sfnt.is_mark(k.fonts[font], g) {
             (mut out).push(Placed { glyph: g, x: p.letter_at, y: 0 })
             continue
         }
