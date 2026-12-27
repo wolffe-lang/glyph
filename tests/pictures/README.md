@@ -1,0 +1,16 @@
+# Pictures
+
+`scenes.txt` describes small pictures. `tools/make-pictures` draws them with the tests' own drawer into one `.px` file each, and the library must draw the same,
+byte for byte, in `tests/drawing`. **No picture here ever comes from the library.** A commit that changes one changes nothing else and says why the pixels should
+change. `tools/make-pictures --png DIR` enlarges them to look at, which somebody does before a picture is accepted.
+
+| Line | Says |
+|---|---|
+| `scene NAME`, then `picture W H FORMAT #paper` | a new picture |
+| `font NAME SIZE`, `font NAME SIZE even` | a face, its size in 1/64 pixel |
+| `ink #rrggbb`, `ink #rrggbbaa` | the colour of what follows |
+| `area X Y W H` | draw only there; positions still count from the picture's corner |
+| `text X BASE T` | a line, its baseline the upper edge of row BASE |
+| `cells X Y T` | a terminal's cells, one or two for each cluster |
+
+In a text, `\N;` is the character with the number N. Names that begin with `small.` use only the made fonts and run on every engine.

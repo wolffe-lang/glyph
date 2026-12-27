@@ -1,0 +1,245 @@
+# Pictures the library must draw; README.md says what the lines mean.
+
+scene inter.11.letters
+picture 150 54 BGRX #eff1f5
+font Inter-Regular 704
+ink #4c4f69
+text 3 14 ABCDEFGHIJKLM
+text 3 30 NOPQRSTUVWXYZ
+text 3 46 abcdefghijklmnopqrstuv
+
+scene inter.13.letters
+picture 160 54 BGRX #eff1f5
+font Inter-Regular 832
+ink #4c4f69
+text 3 14 ABCDEFGHIJKLM
+text 3 30 NOPQRSTUVWXYZ
+text 3 46 abcdefghijklmnopqrstuv
+
+scene inter.22.letters
+picture 160 64 BGRX #eff1f5
+font Inter-Regular 1408
+ink #4c4f69
+text 3 25 Hamburg\32;12
+text 3 54 fox\32;(a,g).
+
+scene inter.26.letters
+picture 160 64 BGRX #eff1f5
+font Inter-Regular 1664
+ink #4c4f69
+text 3 25 Hamburg\32;12
+text 3 54 fox\32;(a,g).
+
+scene inter.13.dark
+picture 160 36 BGRX #1e1e2e
+font Inter-Regular 832
+ink #cdd6f4
+text 3 14 Documents\32;1987
+ink #a6adc8
+text 3 30 Report\32;(copy).pdf
+
+scene inter.19
+picture 130 28 BGRX #1e1e2e
+font Inter-Regular 1248
+ink #cdd6f4
+text 3 20 Size\32;3/2\32;Ag
+
+scene mono.11.letters
+picture 216 54 BGRX #eff1f5
+font JetBrainsMono-Regular 704
+ink #4c4f69
+text 3 14 ABCDEFGHIJKLMNOPQRSTUVWXYZ
+text 3 30 abcdefghijklmnopqrstuvwxyz
+text 3 46 0123456789!"#$%&'()*+,-./:
+
+scene mono.13.letters
+picture 216 54 BGRX #eff1f5
+font JetBrainsMono-Regular 832
+ink #4c4f69
+text 3 14 ABCDEFGHIJKLMNOPQRSTUVWXYZ
+text 3 30 abcdefghijklmnopqrstuvwxyz
+text 3 46 0123456789!"#$%&'()*+,-./:
+
+scene mono.22.letters
+picture 160 64 BGRX #eff1f5
+font JetBrainsMono-Regular 1408
+ink #4c4f69
+text 3 25 Hamburg\32;12
+text 3 54 fox\32;(a,g).
+
+scene mono.26.letters
+picture 160 64 BGRX #eff1f5
+font JetBrainsMono-Regular 1664
+ink #4c4f69
+text 3 25 Hamburg\32;12
+text 3 54 fox\32;(a,g).
+
+scene mono.13.dark
+picture 160 36 BGRX #1e1e2e
+font JetBrainsMono-Regular 832
+ink #cdd6f4
+text 3 14 Documents\32;1987
+ink #a6adc8
+text 3 30 Report\32;(copy).pdf
+
+scene mono.19
+picture 140 28 BGRX #1e1e2e
+font JetBrainsMono-Regular 1248
+ink #cdd6f4
+text 3 20 Size\32;3/2\32;Ag
+
+scene inter.signs
+picture 160 36 BGRX #eff1f5
+font Inter-Regular 832
+ink #4c4f69
+text 3 14 !"#$%&'()*+,-./:
+text 3 30 ;<=>?@[]^_`{|}~wxyz0123
+
+scene mono.signs
+picture 140 20 BGRX #eff1f5
+font JetBrainsMono-Regular 832
+ink #4c4f69
+text 3 14 ;<=>?@[]^_`{|}~
+
+scene shades
+picture 40 34 BGRX #1e1e2e
+font JetBrainsMono-Regular 832
+ink #cdd6f4
+cells 0 0 \9617;\9618;\9619;\9608;\9617;
+ink #a6e3a1
+cells 0 17 \9619;\9619;\9618;\9617;\9617;
+
+scene kerned
+picture 130 36 BGRX #eff1f5
+font Inter-Regular 832
+ink #4c4f69
+text 3 14 AVATAR\32;To.\32;We,\32;LT
+font Inter-SemiBold 832
+text 3 30 AVATAR\32;To.\32;We
+
+scene accents
+picture 130 40 BGRX #1e1e2e
+font Inter-Regular 832
+ink #cdd6f4
+text 3 15 R\233;sum\233;\32;\197;\32;\381;
+text 3 34 Re\769;sume\769;\32;x\769;\32;q\776;\32;V\769;A
+
+scene scripts
+picture 140 36 BGRX #1e1e2e
+font Inter-Regular 832
+ink #cdd6f4
+text 3 14 \1055;\1088;\1080;\1083;\1086;\1078;\1077;\1085;\1080;\1077;
+text 3 30 \917;\955;\955;\951;\957;\953;\954;\940;\32;\8220;\223;\8221;
+
+scene missing
+picture 140 36 BGRX #eff1f5
+font Inter-Regular 832
+ink #4c4f69
+text 3 14 a\22577;\21578;b\8238;exe.txt
+ink #cdd6f480
+text 3 30 \10;\22577;\32;light\32;\9;
+
+scene accent.row
+picture 150 28 BGRX #5294e2
+font Inter-Regular 832
+ink #ffffff
+text 8 19 Selected\32;folder
+
+scene clear
+picture 100 24 BGRA #00000000
+font Inter-Regular 832
+ink #cdd6f4
+text 3 16 On\32;nothing
+
+scene faded
+picture 100 24 BGRX #eff1f5
+font Inter-Regular 832
+ink #4c4f6966
+text 3 16 A\32;cut\32;file
+
+scene cut
+picture 60 24 BGRX #eff1f5
+font Inter-Regular 832
+ink #4c4f69
+area 10 6 38 8
+text -4 16 Cut\32;on\32;all\32;sides
+
+scene even
+picture 90 52 BGRX #eff1f5
+font Inter-Regular 832 even
+ink #4c4f69
+text 3 14 1,117.41\32;MB
+text 3 30 8,888.88\32;MB
+font Inter-Regular 832
+text 3 46 1,117.41\32;MB
+
+scene cells.13
+picture 96 68 BGRX #1e1e2e
+font JetBrainsMono-Regular 832
+ink #cdd6f4
+cells 0 0 \9484;\9472;\9472;\9472;\9472;\9472;\9472;\9516;\9472;\9472;\9472;\9488;
+cells 0 17 \9474;$\32;let\32;\9474;\9608;\9619;\9618;\9474;
+cells 0 34 \9500;\9472;\9472;\9582;\32;\22577;\233;\9474;\9600;\9604;\9612;\9474;
+cells 0 51 \9492;\9472;\9472;\9524;\9472;\9472;\9472;\9524;\9472;\9472;\9472;\9496;
+
+scene cells.26
+picture 192 136 BGRX #1e1e2e
+font JetBrainsMono-Regular 1664
+ink #cdd6f4
+cells 0 0 \9484;\9472;\9472;\9472;\9472;\9472;\9472;\9516;\9472;\9472;\9472;\9488;
+cells 0 34 \9474;$\32;let\32;\9474;\9608;\9619;\9618;\9474;
+cells 0 68 \9500;\9472;\9472;\9582;\32;\22577;\233;\9474;\9600;\9604;\9612;\9474;
+cells 0 102 \9492;\9472;\9472;\9524;\9472;\9472;\9472;\9524;\9472;\9472;\9472;\9496;
+
+scene cells.styles
+picture 96 51 BGRX #1e1e2e
+font JetBrainsMono-Bold 832
+ink #cdd6f4
+cells 0 0 bold\32;gjW@
+font JetBrainsMono-Italic 832
+cells 0 17 italic\32;fgj
+font JetBrainsMono-BoldItalic 832
+cells 0 34 both\32;fgjQ%
+
+scene small.letters
+picture 40 24 BGRX #eff1f5
+font plain 832
+ink #4c4f69
+text 2 14 AVa
+
+scene small.parts
+picture 72 24 BGRX #1e1e2e
+font plain 1280
+ink #cdd6f4
+text 2 18 bedg
+
+scene small.accents
+picture 40 24 BGRA #00000000
+font plain 832
+ink #ff8000
+text 2 14 A\769;o\776;c
+
+scene small.missing
+picture 40 24 BGRX #eff1f5
+font plain 832
+ink #4c4f69a0
+text 2 14 A\9;Z-\8230;
+
+scene small.quarters
+picture 44 16 BGRX #eff1f5
+font plain 700
+ink #4c4f69
+text 1 12 .........
+
+scene small.cells
+picture 32 26 BGRX #1e1e2e
+font plain 832
+ink #cdd6f4
+cells 0 0 AaZc
+cells 0 13 A\769;v\22577;
+
+scene small.unfitted
+picture 48 48 BGRX #eff1f5
+font old 2100
+ink #4c4f69
+text 2 36 Ac

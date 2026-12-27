@@ -1,0 +1,69 @@
+96x68 BGRX
+96*ff1e1e2e
+96*ff1e1e2e
+96*ff1e1e2e
+96*ff1e1e2e
+96*ff1e1e2e
+96*ff1e1e2e
+96*ff1e1e2e
+3*ff1e1e2e ff4a4c5f 88*ff5d6075 ff4a4c5f 3*ff1e1e2e
+3*ff1e1e2e ffa1a8c3 88*ffcdd6f4 ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 54*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 54*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 54*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 54*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 54*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 54*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 54*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 54*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 54*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ffaeb5d1 8*ff878ca4 3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 54*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ffaeb5d1 8*ff878ca4 3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 6*ff1e1e2e ff6a6e84 ff5f6378 46*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ffaeb5d1 8*ff878ca4 3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 6*ff1e1e2e ff7f839b ff72768d 46*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ffaeb5d1 8*ff878ca4 3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 4*ff1e1e2e ff3f4053 ffb3bbd8 ffc8d0ed ffc4cdeb ffb2b9d5 ff393a4b 9*ff1e1e2e ff8f95af ffc2cbe8 ffc5cdea ffcdd6f4 ff262637 13*ff1e1e2e ff55586d ff979eb7 15*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ffaeb5d1 8*ff878ca4 3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 4*ff1e1e2e ffa5abc7 ff8e94ad ff797e95 ff6d7186 ff9aa0ba ff9ba1ba 11*ff1e1e2e ff3f4053 ffcdd6f4 ff262637 6*ff1e1e2e 2*ff2a2b3c 5*ff1e1e2e ff686c82 ffb9c2de 15*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ffaeb5d1 8*ff878ca4 3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 4*ff1e1e2e ffacb3ce ff868ca4 ff797e95 ff6d7186 ff252536 ff29293a 11*ff1e1e2e ff3f4053 ffcdd6f4 ff262637 4*ff1e1e2e ff37384a ffafb6d2 ffc0c8e5 ffc5cdea ffa5abc7 ff272838 ff1e1e2e ff73778f 5*ffcdd6f4 ffafb7d3 12*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ffaeb5d1 8*ff878ca4 3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 4*ff1e1e2e ff686c82 ffc9d2ef ffb1b9d4 ff7a7e96 13*ff1e1e2e ff3f4053 ffcdd6f4 ff262637 4*ff1e1e2e ffa0a7c1 ff9298b2 ff1f1f2f ff252536 ffaeb5d1 ff858ba3 ff1e1e2e ff212131 ff262637 ff6d7186 ffb9c2de 2*ff262637 ff232435 12*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ffaeb5d1 8*ff878ca4 3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 5*ff1e1e2e ff5f6378 ffb6bdd9 ffcdd6f4 ffadb4d0 ff313243 11*ff1e1e2e ff3f4053 ffcdd6f4 ff262637 4*ff1e1e2e ffbec7e3 ff676b80 2*ff343547 ff898fa7 ffa5acc7 3*ff1e1e2e ff686c82 ffb9c2de 15*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ffaeb5d1 8*ff878ca4 3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 6*ff1e1e2e ff797e95 ff7b7f97 ffafb6d2 ff9ba1ba 11*ff1e1e2e ff3f4053 ffcdd6f4 ff262637 4*ff1e1e2e ffc2cbe8 ffb9c1dd 3*ffb3bad6 ff8f95af 3*ff1e1e2e ff686c82 ffb9c2de 15*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ffaeb5d1 8*ff878ca4 3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e ff202130 ff757a91 ff2d2e3e ff797e95 ff6d7186 ff6a6e84 ffb8c0dc 11*ff1e1e2e ff3f4053 ffcdd6f4 ff262637 4*ff1e1e2e ffbec7e3 ff585b70 7*ff1e1e2e ff686c82 ffb9c2de 15*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ffaeb5d1 8*ff878ca4 3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 4*ff1e1e2e ffb9c2de ff858ba3 ff7b7f97 ff70748b 2*ff9fa6c0 11*ff1e1e2e ff2d2e3e ffccd5f3 ff61647a 2*ff262637 ff1f1f2f ff1e1e2e ffa0a7c1 ff9aa0ba ff212131 ff262637 ff969cb5 ff757a91 3*ff1e1e2e ff5c5f73 ffc6cfec ff383a4c ff262637 ff232435 12*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ffaeb5d1 8*ff878ca4 3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 4*ff1e1e2e ff4b4d61 ffb9c1dc 2*ffcbd4f2 ffaeb5d1 ff353749 12*ff1e1e2e ff7c8198 ffc5ceeb 2*ffcdd6f4 ff414356 ff1e1e2e ff37384a ffb0b8d4 ffc5ceeb ffcad3f1 ffacb3ce ff303142 3*ff1e1e2e ff222233 ffa1a7c2 ffcad3f0 ffcdd6f4 ffa6adc7 12*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ffaeb5d1 8*ff878ca4 3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 6*ff1e1e2e ff7e839c ff72768d 22*ff1e1e2e ff2d2d3f ff2b2c3d 22*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ffaeb5d1 8*ff878ca4 3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 6*ff1e1e2e ff6a6e84 ff5f6378 46*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ffaeb5d1 8*ff878ca4 3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 54*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ffaeb5d1 8*ff878ca4 3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 54*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ffaeb5d1 8*ff878ca4 3*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 62*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ff1e1e2e 4*ffcdd6f4 4*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 62*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ff1e1e2e 4*ffcdd6f4 4*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 62*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ff1e1e2e 4*ffcdd6f4 4*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 54*ff1e1e2e ff1f1f2f ff8f95af ff696c82 5*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ff1e1e2e 4*ffcdd6f4 4*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 36*ff1e1e2e 14*ffcdd6f4 4*ff1e1e2e ff7b7f97 ffa6adc7 ff222233 5*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ff1e1e2e 4*ffcdd6f4 4*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 36*ff1e1e2e ffcdd6f4 12*ff1e1e2e ffcdd6f4 4*ff1e1e2e 2*ff2a2b3c 6*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ff1e1e2e 4*ffcdd6f4 4*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 36*ff1e1e2e ffcdd6f4 12*ff1e1e2e ffcdd6f4 2*ff1e1e2e ff37384a ffafb6d2 ffc0c8e5 ffc5cdea ffa5abc7 ff272838 4*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ff1e1e2e 4*ffcdd6f4 4*ff1e1e2e
+3*ff1e1e2e ffa1a8c3 ffafb7d3 19*ff5d6075 ff55576c ff363749 15*ff1e1e2e ffcdd6f4 12*ff1e1e2e ffcdd6f4 2*ff1e1e2e ffa0a7c1 ff9298b2 ff1f1f2f ff252536 ffaeb5d1 ff858ba3 4*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 8*ffcdd6f4 8*ff1e1e2e 4*ffcdd6f4 4*ff1e1e2e
+3*ff1e1e2e ffa1a8c3 21*ffcdd6f4 ffccd5f3 ffa9b0cb ff393a4b 13*ff1e1e2e ffcdd6f4 12*ff1e1e2e ffcdd6f4 2*ff1e1e2e ffbec7e3 ff676b80 2*ff343547 ff898fa7 ffa5acc7 4*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e 16*ff878ca4 4*ffcdd6f4 4*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 19*ff1e1e2e ff29293a ff5a5d71 ffb9c2de ffbac2df ff272838 12*ff1e1e2e ffcdd6f4 12*ff1e1e2e ffcdd6f4 2*ff1e1e2e ffc2cbe8 ffb9c1dd 3*ffb3bad6 ff8f95af 4*ff1e1e2e 2*ffa1a8c3 11*ff1e1e2e 12*ffcdd6f4 4*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 21*ff1e1e2e ff393a4b ffcad3f1 ff72768d 12*ff1e1e2e ffcdd6f4 12*ff1e1e2e ffcdd6f4 2*ff1e1e2e ffbec7e3 ff585b70 8*ff1e1e2e 2*ffa1a8c3 11*ff1e1e2e 12*ffcdd6f4 4*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 22*ff1e1e2e ffadb5cf ff979eb7 12*ff1e1e2e ffcdd6f4 12*ff1e1e2e ffcdd6f4 2*ff1e1e2e ffa0a7c1 ff9aa0ba ff212131 ff262637 ff969cb5 ff757a91 4*ff1e1e2e 2*ffa1a8c3 11*ff1e1e2e 12*ffcdd6f4 4*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 22*ff1e1e2e ffa2a9c4 ffa1a8c3 12*ff1e1e2e 14*ffcdd6f4 2*ff1e1e2e ff37384a ffb0b8d4 ffc5ceeb ffcad3f1 ffacb3ce ff303142 4*ff1e1e2e 2*ffa1a8c3 11*ff1e1e2e 12*ffcdd6f4 4*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 22*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e ff2d2d3f ff2b2c3d 6*ff1e1e2e 2*ffa1a8c3 11*ff1e1e2e 12*ffcdd6f4 4*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 22*ff1e1e2e 2*ffa1a8c3 38*ff1e1e2e 2*ffa1a8c3 11*ff1e1e2e 12*ffcdd6f4 4*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 22*ff1e1e2e 2*ffa1a8c3 38*ff1e1e2e 2*ffa1a8c3 11*ff1e1e2e 12*ffcdd6f4 4*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 22*ff1e1e2e 2*ffa1a8c3 38*ff1e1e2e 2*ffa1a8c3 11*ff1e1e2e 12*ffcdd6f4 4*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 22*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 22*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 22*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 22*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 22*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 22*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e 2*ffa1a8c3 22*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 30*ff1e1e2e 2*ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e ffa1a8c3 ffafb7d3 22*ff5d6075 2*ffafb7d3 30*ff5d6075 2*ffafb7d3 30*ff5d6075 ffafb7d3 ffa1a8c3 3*ff1e1e2e
+3*ff1e1e2e ffa1a8c3 88*ffcdd6f4 ffa1a8c3 3*ff1e1e2e
+96*ff1e1e2e
+96*ff1e1e2e
+96*ff1e1e2e
+96*ff1e1e2e
+96*ff1e1e2e
+96*ff1e1e2e
+96*ff1e1e2e
+96*ff1e1e2e
