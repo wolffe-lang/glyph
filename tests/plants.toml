@@ -51,7 +51,8 @@ name = "take a place in the list of characters from the wrong start"
 file = "sfnt/font.lu"
 within = "fn segments("
 edits = [["here + far)", "here + far + 2)"]]
-red = ["cmap", "cut", "cut.small", "even.small", "fuzz", "fuzz.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text"]
+red = ["cmap", "cut", "cut.small", "even.small", "fuzz", "fuzz.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text",
+       "width", "width.small"]
 
 [[plant]]
 name = "count an extension from the lookup"
@@ -60,7 +61,8 @@ within = "fn positions("
 edits = [["s += four_at(mut f.source, t, s + 4)", "s = at + four_at(mut f.source, t, s + 4)"]]
 red = ["cmap", "cut", "cut.small", "even.Inter-Regular", "even.Inter-SemiBold", "even.small", "forged", "forged.small", "fuzz", "fuzz.small",
        "line.Inter-Regular", "line.Inter-SemiBold", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "open",
-       "outside.Inter-Regular", "outside.Inter-SemiBold", "read.Inter-Regular", "read.Inter-SemiBold", "read.digits", "read.old", "read.plain"]
+       "outside.Inter-Regular", "outside.Inter-SemiBold", "read.Inter-Regular", "read.Inter-SemiBold", "read.digits", "read.old", "read.plain",
+       "width", "width.small"]
 
 [[plant]]
 name = "add up all rules of a lookup, not only the first that fits"
@@ -69,7 +71,7 @@ within = "pub(pkg) fn kern("
 edits = [["    for r in l.rules {", "    var sum: int = 0\n    for r in l.rules {"], ["if s.fits then return s.value", "sum += s.value"], ["    0", "    sum"]]
 red = ["cut", "even.small", "fuzz", "fuzz.small", "line.Inter-Regular", "line.Inter-SemiBold", "line.lines", "line.random", "line.shorten",
        "line.small", "line.text", "outside.Inter-Regular", "outside.Inter-SemiBold", "read.Inter-Regular", "read.Inter-SemiBold", "read.digits",
-       "read.old", "read.plain"]
+       "read.old", "read.plain", "width", "width.small"]
 
 [[plant]]
 name = "see every mark when kerning"
@@ -77,7 +79,7 @@ file = "sfnt/layout.lu"
 within = "pub(pkg) fn unseen("
 edits = [["return f.sets[l.which][g] < 0", "return false"]]
 red = ["fuzz", "fuzz.small", "line.Inter-Regular", "line.Inter-SemiBold", "outside.Inter-Regular", "outside.Inter-SemiBold", "read.Inter-Regular",
-       "read.Inter-SemiBold", "read.digits", "read.old", "read.plain"]
+       "read.Inter-SemiBold", "read.digits", "read.old", "read.plain", "width"]
 
 [[plant]]
 name = "put a mark at the pen"
@@ -91,14 +93,14 @@ name = "round the width of each letter"
 file = "line.lu"
 within = "fn write("
 edits = [["p.units += f.advance[g]", "p.units += f.advance[g] / 16 * 16"]]
-red = ["line.*", "even.*", "outside.*"]
+red = ["even.*", "line.*", "outside.*", "width", "width.small"]
 
 [[plant]]
 name = "draw a turned text as the font has it"
 file = "line.lu"
 within = "fn glyph_of("
 edits = [["if is_shown(cp) then 0 else sfnt.glyph(f, cp)", "if is_shown(cp) then sfnt.glyph(f, 65) else sfnt.glyph(f, cp)"]]
-red = ["line.lines", "line.random", "line.shorten", "line.text", "open"]
+red = ["line.lines", "line.random", "line.shorten", "line.text", "open", "width", "width.small"]
 
 [[plant]]
 name = "count the spaces at a line's end"
@@ -150,7 +152,7 @@ name = "kern beside an even digit"
 file = "line.lu"
 within = "fn write("
 edits = [["for i in 0..f.kern.len { p.seen[i] = -1 }", ""]]
-red = ["even.small", "even.Inter-Regular", "even.Inter-SemiBold"]
+red = ["even.Inter-Regular", "even.Inter-SemiBold", "even.small", "width"]
 
 [[plant]]
 name = "leave an even digit at the left of its room"
@@ -171,8 +173,8 @@ name = "take a pair the wrong way round when measuring quickly"
 file = "line.lu"
 within = "fn quickly("
 edits = [["q.apart[last * 128 + c]", "q.apart[c * 128 + last]"]]
-red = ["even.Inter-Regular", "even.Inter-SemiBold", "line.Inter-Regular", "line.Inter-SemiBold", "line.random", "line.small", "outside.Inter-Regular",
-       "outside.Inter-SemiBold"]
+red = ["even.Inter-Regular", "even.Inter-SemiBold", "line.Inter-Regular", "line.Inter-SemiBold", "line.random", "line.small",
+       "outside.Inter-Regular", "outside.Inter-SemiBold", "width"]
 
 [[plant]]
 name = "measure an accent quickly, as a letter"
@@ -180,4 +182,26 @@ file = "line.lu"
 within = "fn quickly("
 edits = [["if c > 127 then return -1", "if c > 127 { continue }"]]
 red = ["line.Inter-Regular", "line.Inter-SemiBold", "line.JetBrainsMono-Bold", "line.JetBrainsMono-BoldItalic", "line.JetBrainsMono-Italic",
-       "line.JetBrainsMono-Regular", "line.lines", "line.random", "line.shorten", "line.text", "outside.Inter-Regular", "outside.Inter-SemiBold"]
+       "line.JetBrainsMono-Regular", "line.lines", "line.random", "line.shorten", "line.text", "outside.Inter-Regular", "outside.Inter-SemiBold",
+       "width", "width.small"]
+
+[[plant]]
+name = "take every lookup to have seen an accent"
+file = "line.lu"
+within = "fn swiftly("
+edits = [["if sfnt.unseen(f, f.kern[i], accent) then last else accent", "accent"]]
+red = ["line.Inter-SemiBold", "width"]
+
+[[plant]]
+name = "say that no listed pair ends in any glyph"
+file = "sfnt/layout.lu"
+within = "pub(pkg) fn concerned("
+edits = [["if g < f.glyphs { ends[g] = ends[g] | bit }", ""]]
+red = ["outside.Inter-Regular", "outside.Inter-SemiBold"]
+
+[[plant]]
+name = "take all characters past the direct table for missing"
+file = "line.lu"
+within = "fn swiftly("
+edits = [["} else if q.some[cp >> 8] {", "} else if cp < 0 {"]]
+red = ["width", "width.small"]
