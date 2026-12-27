@@ -330,6 +330,8 @@ def sound():
         "far": file(tables(cmap=cmap((0, 3, map4({0x41: 2})), (3, 1, map4({0x41: 3})), (3, 10, map12(far))), loca=short, glyf=body, head=head(em=2048, form=0),
                            hhea=hhea(few), hmtx=metrics, os2=os2(1118, 1490), GPOS=None, GDEF=None), signature=b"true"),
         "bare": file(tables(GPOS=None, GDEF=None, os2=None, name=None, xtra=None, cmap=cmap((0, 3, map4(LETTERS))))),
+        # Digits of uneven width, two of them kerned.
+        "digits": file(tables(cmap=cmap((3, 1, map4(LETTERS | {0x30 + i: (1, 4, 2, 7, 8, 9, 13, 14, 19, 3)[i] for i in range(10)}))))),
         "old": file(tables(os2=os2(version=1), name=name("Ünï \U0001F600"))),
     }
 
