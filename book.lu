@@ -50,15 +50,25 @@ struct Face {
     even: int,
 }
 
+// What a font says of the characters below 128 when one follows the other, all in one place: most text is made of them, and a list of
+// 100,000 names is measured at once. `apart` has the advances, and the kerning of a pair at its first times 128 plus its second.
+struct Quick {
+    // Whether it can be used: not if one of these characters is a mark or is passed over by a lookup.
+    fits: bool,
+    advance: List[int],
+    apart: List[int],
+}
+
 /// The fonts and sizes of a program.
 pub struct Book {
     fonts: List[sfnt.Font],
+    quick: List[Quick],
     faces: List[Face],
 }
 
 /// A book with no fonts.
 pub fn book() -> Book {
-    Book { fonts: List[sfnt.Font](), faces: List[Face]() }
+    Book { fonts: List[sfnt.Font](), quick: List[Quick](), faces: List[Face]() }
 }
 
 /// Take in a font from the bytes of its file, and answer its number.
@@ -75,6 +85,7 @@ pub fn read_font(mut k: Book, take b: List[byte]) -> int ! FontError {
         "bad_map" => return bad_map,
         _ => return not_a_font,
     }
+    (mut k.quick).push(quick_of(f))
     (mut k.fonts).push(f)
     k.fonts.len - 1
 }

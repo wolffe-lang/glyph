@@ -92,9 +92,57 @@ fn write(f: sfnt.Font, mut p: Pen, cp: int) {
     p.units += f.advance[g]
 }
 
+fn quick_of(f: sfnt.Font) -> Quick {
+    var q = Quick { fits: true, advance: List[int](), apart: List[int]() }
+    region work {
+        var glyphs = List[int]()
+        for cp in 0..128 {
+            let g = glyph_of(f, cp)
+            (mut glyphs).push(g)
+            (mut q.advance).push(f.advance[g])
+            if sfnt.is_mark(f, g) { q.fits = false }
+            for l in f.kern {
+                if sfnt.unseen(f, l, g) { q.fits = false }
+            }
+        }
+        if q.fits {
+            for a in glyphs {
+                for b in glyphs {
+                    var sum: int = 0
+                    for l in f.kern { sum += sfnt.kern(l, a, b) }
+                    (mut q.apart).push(sum)
+                }
+            }
+        }
+    }
+    q
+}
+
+// How long a text is in units if every character of it is below 128, or -1 if not or if the shorter way cannot be used. A text may
+// be shorter than nothing where kerning is strong: that one goes the longer way too.
+fn quickly(q: Quick, even: int, s: str) -> int {
+    if !q.fits then return -1
+    var units: int = 0
+    var last: int = -1
+    for b in s.bytes() {
+        let c = b as int
+        if c > 127 then return -1
+        if even >= 0 && is_digit(c) {
+            units += even
+            last = -1
+        } else {
+            units += q.advance[c] + (if last >= 0 then q.apart[last * 128 + c] else 0)
+            last = c
+        }
+    }
+    units
+}
+
 /// How wide a text is, in whole pixels, rounded up.
 pub fn measure(k: Book, face: int, s: str) -> int {
     let c = copy k.faces[face]
+    let units = quickly(k.quick[c.font], c.even, s)
+    if units >= 0 then return across(k.fonts[c.font], c.size, units)
     across(k.fonts[c.font], c.size, units_of(k.fonts[c.font], c.even, s))
 }
 
