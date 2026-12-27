@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 """The long version of the row `fuzz`: many damaged fonts, and lines of text laid out in those that still open.
 
-    python3 -I tools/fuzz --made N --shipped M [--seed S] [--jobs J] [--found DIR]
+    python3 -I tools/fuzz --made N --shipped M --woven K [--seed S] [--jobs J] [--found DIR]
 
-N fonts are damaged copies of the small ones tools/make_fonts.py makes, M of the ones in fonts/. For each the library and the second reader
-must give the same answers: what it holds or its fault, its characters, outlines, kerning and marks, and how texts are measured, broken and
-shortened. The library runs in batches, each a process of its own that may hold at most 1 GiB of memory at its peak and take 120
-seconds. A font that is answered differently, or that ends the program, is written to DIR with both answers.
+N fonts are damaged copies of the small ones tools/make_fonts.py makes, M of the ones in fonts/. K are woven: their tables are in order and what
+they say is odd, above all glyphs made of parts of parts. Random damage hardly ever makes such a font: 200,000 damaged ones did not find that
+parts could double a point until no number held it. Every second woven font is damaged besides.
+
+For each the library and the second reader must give the same answers: what it holds or its fault, its characters, outlines, kerning and marks, and how
+texts are measured, broken and shortened. In each that opens a line and some cells are drawn, against the tests' own drawer. The library runs
+in batches, each a process of its own that may hold at most 1 GiB of memory at its peak and take 120 seconds. A font that is answered
+differently, or that ends the program, is written to DIR with both answers.
 """
 import argparse
 import importlib.machinery
 import importlib.util
 import multiprocessing
 import os
+import random
 import resource
 import shutil
 import subprocess
@@ -22,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / ".work" / "fuzz"
-BATCH = {"made": 1000, "shipped": 10}
+BATCH = {"made": 1000, "shipped": 10, "woven": 250}
 TEXTS = ["AVA o-c A\u0301v \u2026 VA.", "To Wave (copy).pdf", "\u0413\u0422 x\u0301\u0301 \u4e2d"]
 ROOM = 1 << 30
 
@@ -36,11 +41,23 @@ def rows():
 
 
 R = rows()
+# What is drawn. Of a font's glyphs only these are, so for the typefaces, which have many, there are many to choose from.
+DRAWN = {"made": "AVobcdefghi-. \u2026\u0301\u0308\u03a9", "woven": R.make_fonts.WOVEN,
+         "shipped": "".join(map(chr, [*range(33, 127), *range(0xA1, 0x180), *range(0x391, 0x3CA), *range(0x410, 0x450), *range(0x2500, 0x25A0), 0x301, 0x308]))}
 
 
-def questions(fonts, kind):
+def scene(name, r, letters):
+    """Two lines and some cells in one font, at sizes on both sides of each limit; with little room for pictures, much and none."""
+    text = lambda n: R.spelled("".join(r.choice(letters) for _ in range(n)))
+    return [f"scene {name}@", f"room {r.choice((0, 900, 99999))}", f"picture 48 32 {r.choice(('BGRA', 'BGRX'))} #20304050",
+            f"font {name} {r.choice((64, 300, 832, 2047))}", f"ink #{r.choice(('ffffff', '102030', '80ff0080'))}", f"text {r.randrange(-9, 20)} {r.randrange(4, 36)} {text(7)}",
+            f"font {name} {r.choice((833, 2048, 4000, 131072))}{r.choice(('', ' even'))}", f"text {r.randrange(-40, 9)} 30 {text(3)}",
+            f"font {name} {r.choice((500, 1000))}", f"cells 1 2 {text(6)}", "stats"]
+
+
+def questions(fonts, kind, r):
     """For the two programs. Only some glyphs of a font are asked about, spread over all it has."""
-    read, lines, opened = [], [], 0
+    read, lines, drawn, opened = [], [], [], 0
     for name, data in fonts.items():
         read.append(f"font {name}")
         try:
@@ -48,14 +65,15 @@ def questions(fonts, kind):
         except R.reader.Fault:
             continue
         opened += 1
+        drawn += scene(name, r, DRAWN[kind])
         last = f.glyphs - 1
         read += ["map 0 1023", f"advance 0 {min(last, 40)}", "map 8190 8240"]
-        spots = [(0, min(last, 40))] if kind == "made" else [(g, min(g + 3, last)) for g in range(0, last + 1, 97)]
+        spots = [(0, min(last, 40))] if kind != "shipped" else [(g, min(g + 3, last)) for g in range(0, last + 1, 97)]
         read += [f"{w} {a} {b}" for a, b in spots for w in ("outline", "pairs", "spots", "unseen")]
         lines += [f"font {name} 832", *(f"{w} {R.spelled(t)}" for t in TEXTS for w in ("width", "shape")),
                   *(f"{w} {R.spelled(TEXTS[0])}" for w in ("text", "lines", "shorten")), f"font {name} 64000 even",
-                  *(f"width {R.spelled(t)}" for t in TEXTS)]
-    return read, lines, opened
+                  *(f"{w} {R.spelled(t)}" for t in (*TEXTS, "A1 0\u0301 7") for w in ("width", "shape"))]
+    return read, lines, drawn, opened
 
 
 def run(home, program, asks):
@@ -72,36 +90,46 @@ def run(home, program, asks):
     return got.stdout.decode("utf-8", "replace").split("\n")[:-1], end
 
 
+def batch_fonts(kind, number, count, seed):
+    if kind == "woven":
+        good = {f"fuzz-w{i}": R.make_fonts.woven(random.Random(f"{seed}-{kind}-{number}-{i}")) for i in range((count + 1) // 2)}
+        return good | R.spoiled(good, count // 2, seed=f"{seed}-{kind}-{number}", aim=True)
+    good = R.make_fonts.sound() if kind == "made" else {f.stem: f.read_bytes() for f in sorted((ROOT / "fonts").glob("*/*.ttf"))}
+    return R.spoiled(good, count, seed=f"{seed}-{kind}-{number}", aim=True)
+
+
 def batch(job):
     kind, number, count, seed, found = job
-    good = R.make_fonts.sound() if kind == "made" else {f.stem: f.read_bytes() for f in sorted((ROOT / "fonts").glob("*/*.ttf"))}
-    fonts = R.spoiled(good, count, seed=f"{seed}-{kind}-{number}", aim=True)
+    fonts = batch_fonts(kind, number, count, seed)
     home = WORK / f"{kind}-{number}"
     (home / "fonts").mkdir(parents=True)
     for name, data in fonts.items():
         (home / "fonts" / f"{name}.ttf").write_bytes(data)
-    read, lines, opened = questions(fonts, kind)
+    read, lines, drawn, opened = questions(fonts, kind, random.Random(f"{seed}-{kind}-{number}-drawn"))
     bad = []
-    for program, asks, second in (("read", read, R.answers), ("lines", lines, R.line_answers)):
+    for program, asks, second in (("read", read, R.answers), ("lines", lines, R.line_answers), ("drawing", drawn, R.scene_answers)):
         want = "\n".join(second(asks, fonts)).split("\n")
         got, end = run(home, program, asks)
         if got == want and not end:
             continue
         k = next((i for i, (x, y) in enumerate(zip(got, want)) if x != y), min(len(got), len(want)))
-        name = next((x.split()[1].rstrip(":") for x in reversed(want[:k + 1]) if x.startswith("font fuzz-")), "fuzz-0")
+        name = next((x.split()[1].rstrip(":@") for x in reversed(want[:k + 1]) if x.startswith(("font fuzz-", "scene fuzz-"))), next(iter(fonts)))
         mine, theirs = got[k][:200] if k < len(got) else "nothing", want[k][:200] if k < len(want) else "nothing"
         bad.append(f"{kind} batch {number} {program} {name}: got {mine!r}, want {theirs!r} {end}")
         if found:
             found.mkdir(parents=True, exist_ok=True)
             (found / f"{kind}-{number}-{name}.ttf").write_bytes(fonts[name])
+            near = slice(max(0, k - 8), k + 3)
+            (found / f"{kind}-{number}-{name}-{program}.txt").write_text("\n".join(["got", *got[near], "want", *want[near], end]))
     shutil.rmtree(home)
-    return kind, count, opened, len(read) + len(lines), bad
+    return kind, count, opened, len(read) + len(lines) + len(drawn), bad
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--made", type=int, default=2000)
     p.add_argument("--shipped", type=int, default=20)
+    p.add_argument("--woven", type=int, default=500)
     p.add_argument("--seed", default="1")
     p.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
     p.add_argument("--found", type=Path)
@@ -119,8 +147,8 @@ def main():
             print(got.stdout + got.stderr)
             return 1
     jobs = [(kind, n, min(BATCH[kind], total - n * BATCH[kind]), a.seed, a.found.resolve() if a.found else None)
-            for kind, total in (("made", a.made), ("shipped", a.shipped)) for n in range(-(-total // BATCH[kind]))]
-    done, opened, asked, bad, start, told = {"made": 0, "shipped": 0}, 0, 0, [], time.monotonic(), 0
+            for kind, total in (("woven", a.woven), ("made", a.made), ("shipped", a.shipped)) for n in range(-(-total // BATCH[kind]))]
+    done, opened, asked, bad, start, told = {"woven": 0, "made": 0, "shipped": 0}, 0, 0, [], time.monotonic(), 0
     with multiprocessing.get_context("spawn" if sys.platform == "darwin" else "fork").Pool(a.jobs) as pool:
         for kind, count, some, questions_, wrong in pool.imap_unordered(batch, jobs):
             done[kind] += count
@@ -131,9 +159,9 @@ def main():
                 print("FAIL", x, flush=True)
             if time.monotonic() - told > 60:
                 told = time.monotonic()
-                print(f"NOTE {done['made']} made and {done['shipped']} shipped after {told - start:.0f} s", flush=True)
-    whole = done == {"made": a.made, "shipped": a.shipped} and opened > sum(done.values()) // 10
-    print("GREEN" if whole and not bad else "RED", f"fuzz: {done['made']} made and {done['shipped']} shipped fonts damaged, {opened} still open, {asked} questions, {len(bad)} answered differently")
+                print(f"NOTE {done['woven']} woven, {done['made']} made and {done['shipped']} shipped after {told - start:.0f} s", flush=True)
+    whole = done == {"woven": a.woven, "made": a.made, "shipped": a.shipped} and opened > sum(done.values()) // 10
+    print("GREEN" if whole and not bad else "RED", f"fuzz: {done['woven']} woven, {done['made']} made and {done['shipped']} shipped fonts, {opened} still open, {asked} questions, {len(bad)} answered differently")
     return 0 if whole and not bad else 1
 
 
