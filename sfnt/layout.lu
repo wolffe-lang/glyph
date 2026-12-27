@@ -9,7 +9,6 @@
 //!               `more` the letters' points: for each class whether there is one, x and y
 
 use glyph.limits
-use std.bytes
 
 const LISTED: int = 1
 
@@ -447,7 +446,7 @@ fn names(mut f: Font, t: Table) {
         }
     }
     if best == 0 then return
-    var out = List[byte]()
+    var out = List[str]()
     var k: int = 0
     while k < size / 2 {
         let u = two_at(mut f.source, t, at + 2 * k)
@@ -464,31 +463,24 @@ fn names(mut f: Font, t: Table) {
             }
         }
         if f.source.why != "" then return
-        encode(mut out, cp)
+        (mut out).push("{cp as char}")
     }
-    f.family = bytes.to_str(out) else ""
+    f.family = whole(take out)
 }
 
-fn put(mut out: List[byte], v: int) {
-    (mut out).push(v as byte)
-}
-
-// A character in UTF-8.
-fn encode(mut out: List[byte], cp: int) {
-    if cp < 0x80 {
-        put(mut out, cp)
-        return
-    }
-    if cp < 0x800 {
-        put(mut out, 0xc0 + (cp >> 6))
-    } else {
-        if cp < 0x10000 {
-            put(mut out, 0xe0 + (cp >> 12))
-        } else {
-            put(mut out, 0xf0 + (cp >> 18))
-            put(mut out, 0x80 + (cp >> 12 & 63))
+// Pieces of text as one. They are put together two by two: one after the other would copy the beginning each time, and a name
+// may have 32,767 characters.
+fn whole(take pieces: List[str]) -> str {
+    var from = pieces
+    while from.len > 1 {
+        var next = List[str]()
+        var i: int = 0
+        while i + 1 < from.len {
+            (mut next).push("{from[i]}{from[i + 1]}")
+            i += 2
         }
-        put(mut out, 0x80 + (cp >> 6 & 63))
+        if i < from.len { (mut next).push(copy from[i]) }
+        from = next
     }
-    put(mut out, 0x80 + (cp & 63))
+    if from.len == 0 then "" else copy from[0]
 }

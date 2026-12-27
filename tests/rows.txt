@@ -21,6 +21,7 @@ line.text
 line.lines
 line.shorten
 line.small
+steady
 open
 line.random
 line.Inter-Regular

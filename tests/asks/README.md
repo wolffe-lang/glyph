@@ -24,4 +24,5 @@
 | `text T` | its width; the caret before each byte; the byte nearest each pixel; the cluster before and after each byte |
 | `lines T`, `shorten T` | the lines, and the two shortened forms, at many widths from 0 to just past its own |
 | `shape T` | each glyph and its place, in units |
+| `steady T` | how much memory calls leave with their caller: none, or little more than what they answer |
 | `kerned T` | which pairs of these characters are closer or further apart than their widths say |

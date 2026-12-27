@@ -74,36 +74,39 @@ fn line(f: sfnt.Font, size: int, even: int, c: Clusters, a: int, b: int) -> Line
 /// wider has a line of its own.
 pub fn lines(k: Book, face: int, s: str, width: int, most: int) -> List[Line] {
     var out = List[Line]()
-    let size = k.faces[face].size
-    let c = clusters(s)
-    let n = c.from.len - 1
-    var from: int = 0
-    while most <= 0 || out.len < most {
-        var i = from
-        var may: int = -1
-        var over = false
-        var p = pen(k.fonts[k.faces[face].font], k.faces[face].even)
-        while i < n && !is_end(c, i) {
-            if i > from && may_end(c, i) { may = i }
-            write_cluster(k.fonts[k.faces[face].font], mut p, c, i)
-            if !is_only(c, i, SPACE) && !fits(k.fonts[k.faces[face].font], size, p.units, width) {
-                over = true
-                break
-            }
-            i += 1
-        }
-        if over {
-            if may >= 0 {
-                i = may
-            } else if i == from {
+    region work {
+        let size = k.faces[face].size
+        let c = clusters(s)
+        let n = c.from.len - 1
+        var from: int = 0
+        while most <= 0 || out.len < most {
+            var i = from
+            var may: int = -1
+            var over = false
+            var p = pen(k.fonts[k.faces[face].font], k.faces[face].even)
+            while i < n && !is_end(c, i) {
+                if i > from && may_end(c, i) { may = i }
+                write_cluster(k.fonts[k.faces[face].font], mut p, c, i)
+                if !is_only(c, i, SPACE) &&
+                    !fits(k.fonts[k.faces[face].font], size, p.units, width) {
+                    over = true
+                    break
+                }
                 i += 1
             }
-            while i < n && is_only(c, i, SPACE) { i += 1 }
+            if over {
+                if may >= 0 {
+                    i = may
+                } else if i == from {
+                    i += 1
+                }
+                while i < n && is_only(c, i, SPACE) { i += 1 }
+            }
+            (mut out).push(line(k.fonts[k.faces[face].font], size, k.faces[face].even, c, from, i))
+            if i == n { break }
+            // The character that ends a line belongs to it.
+            from = if is_end(c, i) then i + 1 else i
         }
-        (mut out).push(line(k.fonts[k.faces[face].font], size, k.faces[face].even, c, from, i))
-        if i == n { break }
-        // The character that ends a line belongs to it.
-        from = if is_end(c, i) then i + 1 else i
     }
     out
 }

@@ -1,7 +1,6 @@
 //! Lays out the lines a file asks for: `main FILE`. tests/asks/README.md has the questions.
 
 use glyph
-use std.str
 
 // Text in a question: any character that is not plain is written as its number between `\` and `;`.
 fn plain(s: str) -> str {
@@ -26,12 +25,29 @@ fn plain(s: str) -> str {
 }
 
 fn written(s: str) -> str {
-    var out = List[str]()
+    var out = ""
     for ch in s.chars() {
         let c = ch as int
-        (mut out).push(if c > 32 && c < 127 && c != 92 then "{ch}" else "\\{c};")
+        let one = if c > 32 && c < 127 && c != 92 then "{ch}" else "\\{c};"
+        out = "{out}{one}"
     }
-    str.join("", out)
+    out
+}
+
+// Words with a space between each two. They are put together two by two, since some lists are long.
+fn joined(take words: List[str]) -> str {
+    var from = words
+    while from.len > 1 {
+        var next = List[str]()
+        var i: int = 0
+        while i + 1 < from.len {
+            (mut next).push("{from[i]} {from[i + 1]}")
+            i += 2
+        }
+        if i < from.len { (mut next).push(copy from[i]) }
+        from = next
+    }
+    if from.len == 0 then "" else copy from[0]
 }
 
 // Widths to try for a text that is `w` wide: all if there are few.
@@ -48,6 +64,18 @@ fn widths(w: int) -> List[int] {
     out
 }
 
+fn call(k: glyph.Book, face: int, s: str, w: int, kind: int) -> int {
+    match kind {
+        0 => glyph.measure(k, face, s),
+        1 => glyph.caret_at(k, face, s, s.len / 2),
+        2 => glyph.byte_at(k, face, s, w / 2),
+        3 => glyph.next_cluster(s, 3) + glyph.prev_cluster(s, 3),
+        4 => glyph.ascent(k, face) + glyph.line_height(k, face),
+        5 => glyph.lines(k, face, s, w / 2, 0).len,
+        _ => glyph.shorten(k, face, s, w / 2, glyph.MIDDLE).len,
+    }
+}
+
 fn answer(k: glyph.Book, face: int, word: str, asked: str) {
     let s = plain(asked)
     let w = glyph.measure(k, face, s)
@@ -62,15 +90,15 @@ fn answer(k: glyph.Book, face: int, word: str, asked: str) {
             for i in 0..s.len + 1 {
                 (mut steps).push("{glyph.prev_cluster(s, i)}<{glyph.next_cluster(s, i)}")
             }
-            let carets_said = str.join(" ", carets)
-            let places_said = str.join(" ", places)
-            let steps_said = str.join(" ", steps)
+            let carets_said = joined(take carets)
+            let places_said = joined(take places)
+            let steps_said = joined(take steps)
             print("text {asked}: {w} | {carets_said} | {places_said} | {steps_said}")
         },
         "shape" => {
             var out = List[str]()
             for p in glyph.placed(k, face, s) { (mut out).push("{p.glyph}:{p.x},{p.y}") }
-            let out_said = str.join(" ", out)
+            let out_said = joined(take out)
             print("shape {asked}: {out_said}")
         },
         "lines" => {
@@ -81,7 +109,7 @@ fn answer(k: glyph.Book, face: int, word: str, asked: str) {
                         (mut out).push("{l.from}-{l.to}/{l.width}/{l.missing}")
                     }
                     let two = glyph.lines(k, face, s, x, 2)
-                    let out_said = str.join(" ", out)
+                    let out_said = joined(take out)
                     print("lines {asked} in {x}: {out_said} first {two.len}")
                 }
             }
@@ -94,6 +122,24 @@ fn answer(k: glyph.Book, face: int, word: str, asked: str) {
                     print("shorten {asked} to {x}: {a} {b}")
                 }
             }
+        },
+        "steady" => {
+            // What a hundred calls of each kind leave with the caller. The last two answer something, which is the caller's.
+            var out = List[str]()
+            for kind in 0..7 {
+                var kept: int = 0
+                var seen: int = call(k, face, s, w, kind)
+                region watch {
+                    for i in 0..100 { seen += call(k, face, s, w, kind) }
+                    kept = region_bytes(watch)
+                }
+                (mut out).push(
+                    if kind < 5 then "{kept}" else if kept <= 100 * 400 then "little" else "{kept}",
+                )
+                assert(seen != -1)
+            }
+            let all = joined(take out)
+            print("steady {asked}: {all}")
         },
         _ => print("what is {word}"),
     }
@@ -112,7 +158,7 @@ fn kerned(k: glyph.Book, face: int, asked: str) {
                 if v != 0 { (mut out).push("{b as int}:{v}") }
             }
             if out.len > 0 {
-                let said = str.join(" ", out)
+                let said = joined(take out)
                 print("kerned {a as int}: {said}")
             }
         }

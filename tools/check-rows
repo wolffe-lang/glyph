@@ -140,6 +140,8 @@ def line_answers(asks, fonts):
                 out.append(f"{ask} in {x}: " + " ".join(f"{a}-{b}/{c}/{d}" for a, b, c, d in got) + f" first {min(2, len(got))}")
         elif word == "shorten":
             out += [f"{ask} to {x}: {spelled(f.shorten(text, x, False))} {spelled(f.shorten(text, x, True))}" for x in widths(w)]
+        elif word == "steady":
+            out.append(f"{ask}: 0 0 0 0 0 little little")
         elif word == "kerned":
             one = {c: f.width(c) for c in text}
             for a in text:
@@ -250,6 +252,7 @@ def rows():
     for word in three:
         out[f"line.{word}"] = ("lines", [x for font in ("plain 832", "far 1248", "bare 704", "plain 13", "far 9999999") for x in (f"font {font}", *ask([word], TEXTS))], False, {})
     out["line.small"] = ("lines", ["font plain 832", *ask(three, TEXTS[3:9])], True, {})
+    out["steady"] = ("lines", ["font Inter-Regular 832", f"steady {spelled(SENTENCES[0])}"], False, {})
     out["open"] = ("lines", [f"open {n}" for n in ("nowhere", *good, *bad)], False, {})
     out["line.random"] = ("lines", ["font plain 832", *ask(three, random_texts(150)), "font old 704", *ask(three, random_texts(60))], False, {})
     ship = {f.stem for f in (ROOT / "fonts").glob("*/*.ttf")} & set(fonts)

@@ -2,7 +2,6 @@
 //! the same ones to a second reader, which shares nothing with this one, and compares.
 
 use glyph.sfnt
-use std.str
 
 fn load(name: str, cut: int) -> List[byte] {
     let b = fs_read_bytes("fonts/{name}.ttf") else |_| List[byte]()
@@ -10,6 +9,22 @@ fn load(name: str, cut: int) -> List[byte] {
     var out = List[byte]()
     for i in 0..cut { (mut out).push(b[i]) }
     out
+}
+
+// Words with a space between each two. They are put together two by two, since some lists are long.
+fn joined(take words: List[str]) -> str {
+    var from = words
+    while from.len > 1 {
+        var next = List[str]()
+        var i: int = 0
+        while i + 1 < from.len {
+            (mut next).push("{from[i]} {from[i + 1]}")
+            i += 2
+        }
+        if i < from.len { (mut next).push(copy from[i]) }
+        from = next
+    }
+    if from.len == 0 then "" else copy from[0]
 }
 
 fn opened(f: sfnt.Font) -> str {
@@ -34,7 +49,7 @@ fn drawn(f: sfnt.Font, g: int) -> str {
         let stop = if end then ";" else ""
         (mut out).push("{o.x[i]},{o.y[i]}{on}{stop}")
     }
-    str.join(" ", out)
+    joined(take out)
 }
 
 fn number(words: List[str], i: int) -> int {
@@ -49,13 +64,13 @@ fn answer(f: sfnt.Font, words: List[str]) {
         "map" => {
             var out = List[str]()
             for c in a..b + 1 { (mut out).push("{sfnt.glyph(f, c)}") }
-            let out_said = str.join(" ", out)
+            let out_said = joined(take out)
             print("map {a} {b}: {out_said}")
         },
         "advance" => {
             var out = List[str]()
             for g in a..b + 1 { (mut out).push("{f.advance[g]}") }
-            let out_said = str.join(" ", out)
+            let out_said = joined(take out)
             print("advance {a} {b}: {out_said}")
         },
         "outline" => {
@@ -74,7 +89,7 @@ fn answer(f: sfnt.Font, words: List[str]) {
                             if v != 0 { (mut out).push("{y}:{v}") }
                         }
                         if out.len > 0 {
-                            let said = str.join(" ", out)
+                            let said = joined(take out)
                             print("pairs {k} {x}: {said}")
                         }
                     }
@@ -90,7 +105,7 @@ fn answer(f: sfnt.Font, words: List[str]) {
                         if s.found { (mut out).push("{y}:{s.x},{s.y}") }
                     }
                     if out.len > 0 {
-                        let said = str.join(" ", out)
+                        let said = joined(take out)
                         print("spots {x}: {said}")
                     }
                 }
@@ -102,7 +117,7 @@ fn answer(f: sfnt.Font, words: List[str]) {
                 for g in a..b + 1 {
                     if sfnt.unseen(f, f.kern[k], g) { (mut out).push("{g}") }
                 }
-                let out_said = str.join(" ", out)
+                let out_said = joined(take out)
                 print("unseen {k}: {out_said}")
             }
         },
