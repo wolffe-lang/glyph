@@ -30,6 +30,7 @@ python3 -I tools/fetch-pigment       # the pinned library that draws, into .deps
 python3 -I tools/check-source        # licences, fonts, copied files, formatting, no raw memory
 python3 -I tools/make-pictures --check   # the stored pictures are what the second drawer draws
 python3 -I tools/check-rows          # every row, on all three engines
+python3 -I tools/check-consumer      # another program can use glyph as a package
 python3 -I tools/check-plants        # each planted fault turns its own rows red
 python3 -I tools/bench --check       # how long the calls take; names in any script stay near plain ones
 python3 -I tools/fuzz --made 200000 --shipped 4000     # the long run of damaged fonts, about half an hour

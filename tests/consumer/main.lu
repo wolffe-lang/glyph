@@ -1,0 +1,29 @@
+//! Another program that uses glyph and pigment as packages: `main FONT`. tools/check-consumer builds it.
+
+use glyph
+use pigment
+
+fn main() -> int {
+    let args = env_args()
+    var b = pigment.bitmap(90, 20, pigment.BGRX) else |_| { return 1 }
+    var k = glyph.book()
+    let font = glyph.open_font(mut k, args[0]) else |_| { return 2 }
+    let face = glyph.face(mut k, font, 832)
+    let r = glyph.draw(
+        mut b,
+        pigment.area(b),
+        3,
+        14,
+        mut k,
+        face,
+        "Documents",
+        pigment.rgb(205, 214, 244),
+    )
+    print("drew {r.x} {r.y} {r.w} {r.h}")
+    var line = ""
+    for x in 0..90 { line = "{line} {pigment.pixel(b, x, 9) & 0xffffff}" }
+    print("row 9:{line}")
+    glyph.end_book(take k)
+    pigment.end_bitmap(take b)
+    0
+}

@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Another program can use glyph as a package, and its own pigment with it.
+
+    python3 -I tools/check-consumer [--tree DIR]
+
+The rows link the libraries beside their programs, so none of them reads wolf.pkg. This one does as a program outside of this repository: it keeps
+glyph and pigment in one directory, names both in its manifest, and passes pigment's bitmap to glyph. What it draws is held against the tests' own
+drawer.
+"""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pictures  # noqa: E402
+import reader  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+HOME = ROOT / ".work" / "consumer"
+FONT = ROOT / "fonts/inter/Inter-Regular.ttf"
+MANIFEST = """pkg {
+    name:    "wolffe/consumer",
+    version: "0.0.0",
+    edition: "1",
+    capabilities: [env, ffi, fs],
+    deps: { pigment: { path: ".deps/pigment" }, glyph: { path: ".deps/glyph" } },
+}
+"""
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--tree", type=Path, default=ROOT)
+    tree = p.parse_args().tree.resolve()
+    wolf = (ROOT / ".wolf-bin" / "bin" / "wolf").resolve()
+    shutil.rmtree(HOME, ignore_errors=True)
+    for f in [tree / "wolf.pkg", *tree.glob("*.lu"), *(x for d in ("limits", "sfnt", "unicode") for x in (tree / d).glob("*.lu"))]:
+        to = HOME / ".deps/glyph" / f.relative_to(tree)
+        to.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(f, to)
+    shutil.copytree(ROOT / ".deps/pigment", HOME / ".deps/pigment")
+    shutil.copy(ROOT / "tests/consumer/main.lu", HOME)
+    (HOME / "wolf.pkg").write_text(MANIFEST)
+    for args in (["update"], ["build", "--release", "--deny-warnings", "main.lu", "-o", "main.bin"]):
+        got = subprocess.run([wolf, *args], cwd=HOME, capture_output=True, text=True, env={**os.environ, "HOME": str(HOME)})
+        if got.returncode != 0:
+            print((got.stdout + got.stderr)[:3000])
+            print(f"RED consumer: wolf {args[0]} failed")
+            return 1
+    said = []
+    c = pictures.draw(["picture 90 20 BGRX #000000", "font Inter-Regular 832", "ink #cdd6f4", "text 3 14 Documents"], lambda _: reader.Font(FONT.read_bytes()), str, said)
+    want = "\n".join([*said, "row 9:" + "".join(f" {r << 16 | g << 8 | b}" for _, r, g, b in c.px[9])]) + "\n"
+    ran = subprocess.run(["./main.bin", FONT], cwd=HOME, capture_output=True, text=True)
+    good = ran.returncode == 0 and ran.stdout == want
+    if not good:
+        print(f"exit {ran.returncode}\ngot  {ran.stdout[:600]}\nwant {want[:600]}{ran.stderr[-600:]}")
+    print("GREEN" if good else "RED", "consumer: a program with both packages draws what the drawer draws")
+    return 0 if good else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
