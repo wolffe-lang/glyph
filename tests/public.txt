@@ -1,0 +1,26 @@
+# Every name glyph gives other packages. Adding a line here is a promise.
+error FontError
+error OpenError
+struct FontFault
+struct Book
+fn book
+fn read_font
+fn open_font
+fn font_fault
+fn family
+fn dropped
+fn has_glyph
+fn face
+fn even_digits
+fn ascent
+fn line_height
+fn measure
+fn caret_at
+fn byte_at
+fn next_cluster
+fn prev_cluster
+const END
+const MIDDLE
+struct Line
+fn lines
+fn shorten

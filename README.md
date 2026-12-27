@@ -16,6 +16,9 @@ with [pigment](https://github.com/wolffe-lang/pigment).
 
 The programs inside fonts that adjust their outlines are never run.
 
+glyph's own files contain no `unsafe`. One file copied unchanged from [yew](https://github.com/wolffe-lang/yew), `unicode/width.lu`,
+does, for a setting that glyph never touches; `tools/check-source` holds the copies to their digests and our own files to the rule.
+
 ## Working on it
 
 ```sh
