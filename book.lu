@@ -109,7 +109,7 @@ pub fn dropped(k: Book, font: int) -> List[str] {
 
 /// Whether the font has a glyph of its own for a character. Every other one is a box.
 pub fn has_glyph(k: Book, font: int, cp: int) -> bool {
-    false
+    glyph_of(k.fonts[font], cp) > 0
 }
 
 /// A font at a size, in 1/64 pixel for each em: 13 pixels are 832. The same question gives the same number.
@@ -121,7 +121,13 @@ pub fn face(mut k: Book, font: int, size: int) -> int {
 
 /// The same face with digits that all take the same room, for numbers that change in place. Nothing is kerned to a digit.
 pub fn even_digits(mut k: Book, face: int) -> int {
-    face
+    let c = copy k.faces[face]
+    var widest: int = 0
+    for cp in 48..58 {
+        let a = k.fonts[c.font].advance[glyph_of(k.fonts[c.font], cp)]
+        if a > widest { widest = a }
+    }
+    number_of(mut k, Face { font: c.font, size: c.size, even: widest })
 }
 
 fn number_of(mut k: Book, c: Face) -> int {
@@ -132,12 +138,31 @@ fn number_of(mut k: Book, c: Face) -> int {
     k.faces.len - 1
 }
 
+// Whole pixels, for a place in units.
+fn place(f: sfnt.Font, size: int, units: int) -> int {
+    sfnt.half(units * size, 64 * f.em)
+}
+
+// Whether something this long fits in a width.
+fn fits(f: sfnt.Font, size: int, units: int, width: int) -> bool {
+    units * size <= width * 64 * f.em
+}
+
+// A width in whole pixels, rounded up.
+fn across(f: sfnt.Font, size: int, units: int) -> int {
+    let one = 64 * f.em
+    if units <= 0 then 0 else (units * size + one - 1) / one
+}
+
 /// Pixels from the top of a line to its baseline.
 pub fn ascent(k: Book, face: int) -> int {
-    0
+    let c = copy k.faces[face]
+    place(k.fonts[c.font], c.size, k.fonts[c.font].ascent)
 }
 
 /// Pixels from the top of a line to the top of the next.
 pub fn line_height(k: Book, face: int) -> int {
-    0
+    let c = copy k.faces[face]
+    let h = place(k.fonts[c.font], c.size, k.fonts[c.font].ascent - k.fonts[c.font].descent)
+    if h < 1 then 1 else h
 }
