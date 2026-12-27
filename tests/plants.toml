@@ -427,3 +427,29 @@ file = "line.lu"
 within = "pub(pkg) fn placed("
 edits = [["k.faces[face].even >= 0 && is_digit(cp) || ", ""]]
 red = ["even.accents"]
+
+# The woven fonts of tools/fuzz must find these by themselves: none of them needs a font that was forged for it.
+
+[[plant]]
+gate = "fuzz"
+name = "let parts of parts move a point any distance, and weave fonts"
+file = "sfnt/outline.lu"
+within = "fn settle("
+edits = [["            x < -limits.FARTHEST ||\n            y > limits.FARTHEST ||\n            y < -limits.FARTHEST {", "            false {"], ["if x > limits.FARTHEST ||", "if x > 1 << 62 ||"]]
+red = ["read fuzz-w", "wolf-trap: overflow"]
+
+[[plant]]
+gate = "fuzz"
+name = "forget the point between a contour's last and its first, and weave fonts"
+file = "shelf.lu"
+within = "fn rings("
+edits = [["if !o.on[i] && !o.on[j] {", "if i < end && !o.on[i] && !o.on[j] {"]]
+red = ["drawing fuzz-"]
+
+[[plant]]
+gate = "fuzz"
+name = "draw an outline that is broken, and weave fonts"
+file = "shelf.lu"
+within = "fn rings("
+edits = [["    if o.why != \"\" then return r\n", ""]]
+red = ["drawing fuzz-", "wolf-trap: bounds"]

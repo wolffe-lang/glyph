@@ -44,7 +44,8 @@ def spoil(plant):
 
 
 def gate(kind):
-    args = {"rows": ["tools/check-rows", "--engine", "native"], "source": ["tools/check-source"]}[kind]
+    args = {"rows": ["tools/check-rows", "--engine", "native"], "source": ["tools/check-source"],
+            "fuzz": ["tools/fuzz", "--woven", "500", "--made", "0", "--shipped", "0", "--seed", "plants", "--jobs", "2"]}[kind]
     got = subprocess.run([sys.executable, "-I", *args, "--tree", COPY], cwd=ROOT, capture_output=True, text=True)
     return got.returncode, got.stdout + got.stderr
 
