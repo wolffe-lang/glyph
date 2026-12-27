@@ -1,0 +1,288 @@
+//! The outline of a glyph: points in font units, contour after contour.
+
+use glyph.limits
+
+// Points, whether each is on the curve, and the last point of each contour. If `why` is not empty the glyph is broken, at
+// that place in `glyf`, and the lists mean nothing.
+struct Outline {
+    pub(pkg) x: List[int],
+    pub(pkg) y: List[int],
+    pub(pkg) on: List[bool],
+    pub(pkg) ends: List[int],
+    pub(pkg) why: str,
+    pub(pkg) at: int,
+}
+
+// A glyph made of parts, while its parts are being made. It is kept in a list and not in the calls of a function, so that a
+// font cannot make the program run out of room for calls.
+struct Making {
+    glyph: int,
+    // Where its next part stands, and the range of its bytes.
+    next: int,
+    low: int,
+    high: int,
+    // The part being made: its flags, the place of its two numbers and what they are, its scale, and its first point.
+    part: bool,
+    flag: int,
+    where: int,
+    one: int,
+    two: int,
+    a: int,
+    b: int,
+    c: int,
+    d: int,
+    first: int,
+}
+
+fn broken(mut o: Outline, why: str, at: int) {
+    if o.why == "" {
+        o.why = why
+        o.at = at
+    }
+}
+
+// A byte of a glyph, which must have `n` from there on.
+fn one_of(f: Font, mut o: Outline, m: Making, at: int, n: int) -> int {
+    if o.why != "" then return 0
+    if at < m.low || at + n > m.high {
+        broken(mut o, "bad_glyph", at)
+        return 0
+    }
+    byte_at(f.source.bytes, f.glyf.start + at)
+}
+
+fn two_of(f: Font, mut o: Outline, m: Making, at: int) -> int {
+    let v = one_of(f, mut o, m, at, 2)
+    if o.why != "" then return 0
+    v * 256 + byte_at(f.source.bytes, f.glyf.start + at + 1)
+}
+
+fn signed(v: int, limit: int) -> int {
+    if v >= limit then v - 2 * limit else v
+}
+
+fn signed_two(f: Font, mut o: Outline, m: Making, at: int) -> int {
+    signed(two_of(f, mut o, m, at), 32768)
+}
+
+/// The outline of glyph `g`, which exists.
+#[allow(w0315)] // only the tests use it yet
+pub(pkg) fn outline(f: Font, g: int) -> Outline {
+    var o = Outline {
+        x: List[int](),
+        y: List[int](),
+        on: List[bool](),
+        ends: List[int](),
+        why: "",
+        at: 0,
+    }
+    var stack = List[Making]()
+    var depth: int = 0
+    var count: int = 0
+    if begin(f, mut o, mut stack, depth, g) { depth += 1 }
+    while depth > 0 && o.why == "" {
+        var m = copy stack[depth - 1]
+        if m.part {
+            settle(mut o, m)
+            m.part = false
+            if m.flag & 0x20 == 0 {
+                depth -= 1
+                continue
+            }
+        }
+        let p = m.next
+        m.flag = two_of(f, mut o, m, p)
+        let part = two_of(f, mut o, m, p + 2)
+        count += 1
+        if count > limits.GLYPH_PARTS { broken(mut o, "too_much", p + 2) }
+        var again = part >= f.glyphs
+        for i in 0..depth {
+            if stack[i].glyph == part { again = true }
+        }
+        if again { broken(mut o, "bad_glyph", p + 2) }
+        numbers(f, mut o, mut m, p + 4)
+        m.first = o.x.len
+        m.part = true
+        stack[depth - 1] = copy m
+        if o.why == "" && begin(f, mut o, mut stack, depth, part) { depth += 1 }
+    }
+    o
+}
+
+// Start on a glyph: take its points, or, if it is made of parts, put it on the list and say so.
+fn begin(f: Font, mut o: Outline, mut stack: List[Making], depth: int, g: int) -> bool {
+    let low = f.place[g]
+    let high = f.place[g + 1]
+    if low == high then return false
+    let m = Making {
+        glyph: g,
+        next: low + 10,
+        low: low,
+        high: high,
+        part: false,
+        flag: 0,
+        where: 0,
+        one: 0,
+        two: 0,
+        a: 16384,
+        b: 0,
+        c: 0,
+        d: 16384,
+        first: 0,
+    }
+    let n = signed_two(f, mut o, m, low)
+    if o.why != "" then return false
+    if n >= 0 {
+        simple(f, mut o, m, n)
+        return false
+    }
+    if depth < stack.len {
+        stack[depth] = copy m
+    } else {
+        (mut stack).push(copy m)
+    }
+    true
+}
+
+// A part's two numbers and its scale.
+fn numbers(f: Font, mut o: Outline, mut m: Making, at: int) {
+    m.where = at
+    var p = at
+    if m.flag & 1 != 0 {
+        m.one = two_of(f, mut o, m, p)
+        m.two = two_of(f, mut o, m, p + 2)
+        p += 4
+    } else {
+        m.one = one_of(f, mut o, m, p, 1)
+        m.two = one_of(f, mut o, m, p + 1, 1)
+        p += 2
+    }
+    if m.flag & 2 != 0 {
+        let limit = if m.flag & 1 != 0 then 32768 else 128
+        m.one = signed(m.one, limit)
+        m.two = signed(m.two, limit)
+    }
+    m.a = 16384
+    m.b = 0
+    m.c = 0
+    m.d = 16384
+    if m.flag & 8 != 0 {
+        m.a = signed_two(f, mut o, m, p)
+        m.d = m.a
+        p += 2
+    } else if m.flag & 0x40 != 0 {
+        m.a = signed_two(f, mut o, m, p)
+        m.d = signed_two(f, mut o, m, p + 2)
+        p += 4
+    } else if m.flag & 0x80 != 0 {
+        m.a = signed_two(f, mut o, m, p)
+        m.b = signed_two(f, mut o, m, p + 2)
+        m.c = signed_two(f, mut o, m, p + 4)
+        m.d = signed_two(f, mut o, m, p + 6)
+        p += 8
+    }
+    m.next = p
+}
+
+// The whole part of a square root of a number below 2 to the 32nd.
+fn root(v: int) -> int {
+    var low: int = 0
+    var high: int = 65536
+    while high - low > 1 {
+        let middle = (low + high) / 2
+        if middle * middle <= v {
+            low = middle
+        } else {
+            high = middle
+        }
+    }
+    low
+}
+
+// Scale and move the points of a part that is made.
+fn settle(mut o: Outline, m: Making) {
+    let n = o.x.len
+    if m.a != 16384 || m.b != 0 || m.c != 0 || m.d != 16384 {
+        for i in m.first..n {
+            let x = o.x[i]
+            let y = o.y[i]
+            o.x[i] = half(m.a * x + m.c * y, 16384)
+            o.y[i] = half(m.b * x + m.d * y, 16384)
+        }
+    }
+    var dx = m.one
+    var dy = m.two
+    if m.flag & 2 == 0 {
+        if m.one >= m.first || m.first + m.two >= n {
+            broken(mut o, "bad_glyph", m.where)
+            return
+        }
+        dx = o.x[m.one] - o.x[m.first + m.two]
+        dy = o.y[m.one] - o.y[m.first + m.two]
+    } else if m.flag & 0x800 != 0 && m.flag & 0x1000 == 0 {
+        dx = half(dx * root(m.a * m.a + m.b * m.b), 16384)
+        dy = half(dy * root(m.c * m.c + m.d * m.d), 16384)
+    }
+    for i in m.first..n {
+        o.x[i] = o.x[i] + dx
+        o.y[i] = o.y[i] + dy
+    }
+}
+
+// A glyph of `n` contours.
+fn simple(f: Font, mut o: Outline, m: Making, n: int) {
+    if n == 0 then return
+    let first = o.x.len
+    var p = m.low + 10
+    var last: int = -1
+    for i in 0..n {
+        let e = two_of(f, mut o, m, p)
+        if e <= last { broken(mut o, "bad_glyph", p) }
+        if o.why != "" then return
+        (mut o.ends).push(first + e)
+        last = e
+        p += 2
+    }
+    if first + last + 1 > limits.GLYPH_POINTS { broken(mut o, "too_much", p) }
+    p += 2 + two_of(f, mut o, m, p)
+    var flags = List[int]()
+    while flags.len <= last && o.why == "" {
+        let flag = one_of(f, mut o, m, p, 1)
+        let times = if flag & 8 != 0 then 1 + one_of(f, mut o, m, p + 1, 1) else 1
+        if flags.len + times > last + 1 { broken(mut o, "bad_glyph", p) }
+        if o.why != "" then return
+        for i in 0..times { (mut flags).push(flag) }
+        p += if flag & 8 != 0 then 2 else 1
+    }
+    if o.why != "" then return
+    p = along(f, mut o, m, p, flags, false)
+    if o.why == "" { p = along(f, mut o, m, p, flags, true) }
+}
+
+// All coordinates of one axis, from `at`; answers where they end.
+fn along(f: Font, mut o: Outline, m: Making, at: int, flags: List[int], down: bool) -> int {
+    let short = if down then 4 else 2
+    let same = if down then 32 else 16
+    var p = at
+    var v: int = 0
+    for flag in flags {
+        let from = p
+        if flag & short != 0 {
+            let d = one_of(f, mut o, m, p, 1)
+            v += if flag & same != 0 then d else 0 - d
+            p += 1
+        } else if flag & same == 0 {
+            v += signed_two(f, mut o, m, p)
+            p += 2
+        }
+        if v < -32768 || v > 32767 { broken(mut o, "bad_glyph", from) }
+        if o.why != "" then return p
+        if down {
+            (mut o.y).push(v)
+        } else {
+            (mut o.x).push(v)
+            (mut o.on).push(flag & 1 != 0)
+        }
+    }
+    p
+}

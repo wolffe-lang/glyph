@@ -1,0 +1,11 @@
+//! limits: every number that somebody may want to change, each with its reason. Nothing else in the library knows them.
+
+/// The most points one glyph may have, all parts together. It is the most a font can state; the fonts here use 440.
+pub(pkg) const GLYPH_POINTS: int = 65535
+
+/// The most parts one glyph may be made of, parts of parts counted each time. A small file can ask for 2 to the 40th.
+pub(pkg) const GLYPH_PARTS: int = 4096
+
+/// The most work one table for placing glyphs may ask for: entries looked at and made. A small file can point at the same
+/// bytes many times. The largest table of the fonts here asks for under a twentieth of it.
+pub(pkg) const TABLE_WORK: int = 4194304

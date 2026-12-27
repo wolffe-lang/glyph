@@ -92,6 +92,59 @@ fn fault(mut s: Source, why: str, table: str, at: int) {
     }
 }
 
+// Whether `n` bytes can be read; if not, that is a fault. After a fault nothing is read.
+fn there(mut s: Source, t: Table, at: int, n: int) -> bool {
+    if s.why != "" then return false
+    if at < 0 || at > t.size - n {
+        fault(mut s, "bad_table", t.name, at)
+        return false
+    }
+    true
+}
+
+// Two bytes of a table; 0 after a fault.
+fn two_at(mut s: Source, t: Table, at: int) -> int {
+    if !there(mut s, t, at, 2) then return 0
+    let p = t.start + at
+    byte_at(s.bytes, p) * 256 + byte_at(s.bytes, p + 1)
+}
+
+// Two bytes as a number that may be below 0.
+fn signed_at(mut s: Source, t: Table, at: int) -> int {
+    let v = two_at(mut s, t, at)
+    if v > 32767 then v - 65536 else v
+}
+
+// Four bytes.
+fn four_at(mut s: Source, t: Table, at: int) -> int {
+    if !there(mut s, t, at, 4) then return 0
+    let high = two_at(mut s, t, at)
+    high * 65536 + two_at(mut s, t, at + 2)
+}
+
+// Four bytes as text, for the names of tables and features. A byte that is not ASCII reads as `?`: no name we know has one.
+fn tag(mut s: Source, t: Table, at: int) -> str {
+    if !there(mut s, t, at, 4) then return ""
+    var out = ""
+    for i in 0..4 {
+        let b = byte_at(s.bytes, t.start + at + i)
+        let c = (if b < 128 then b else 63) as char
+        out = "{out}{c}"
+    }
+    out
+}
+
+const KNOWN: str = "GDEF|GPOS|OS/2|cmap|glyf|head|hhea|hmtx|loca|maxp|name|CFF |CFF2|"
+
+// The number of a table we know by its place in KNOWN, or -1.
+fn number_of(name: str) -> int {
+    let known = KNOWN
+    for i in 0..13 {
+        if known[i * 5..i * 5 + 4] == name then return i
+    }
+    -1
+}
+
 fn none() -> Table {
     Table { name: "", start: 0, size: 0 }
 }
@@ -126,55 +179,267 @@ fn nothing(take b: List[byte]) -> Font {
 
 /// Read a font. What is wrong with it, if anything, is in its `source`.
 pub(pkg) fn read(take b: List[byte]) -> Font {
-    nothing(take b)
+    var f = nothing(take b)
+    let n = f.source.bytes.len
+    if n < 12 {
+        fault(mut f.source, "not_a_font", "", 0)
+        return f
+    }
+    let all = Table { name: "directory", start: 0, size: n }
+    let first = four_at(mut f.source, all, 0)
+    let refused = match first {
+        0x74746366 => "collection",
+        0x4f54544f => "cff_outlines",
+        0x00010000 => "",
+        0x74727565 => "",
+        _ => "not_a_font",
+    }
+    if refused != "" {
+        fault(mut f.source, refused, "", 0)
+        return f
+    }
+    // Where each table we know lies, by its number; -1 if it is not there.
+    var starts = List[int]()
+    var sizes = List[int]()
+    for i in 0..13 {
+        (mut starts).push(-1)
+        (mut sizes).push(0)
+    }
+    let count = two_at(mut f.source, all, 4)
+    if 12 + 16 * count > n {
+        fault(mut f.source, "bad_table", "directory", n)
+        return f
+    }
+    for i in 0..count {
+        let at = 12 + 16 * i
+        let k = number_of(tag(mut f.source, all, at))
+        if k < 0 { continue }
+        if starts[k] >= 0 {
+            fault(mut f.source, "bad_table", "directory", at)
+            return f
+        }
+        starts[k] = four_at(mut f.source, all, at + 8)
+        sizes[k] = four_at(mut f.source, all, at + 12)
+    }
+    if starts[4] < 0 {
+        let cff = starts[11] >= 0 || starts[12] >= 0
+        fault(mut f.source, if cff then "cff_outlines" else "no_outlines", "", 0)
+        return f
+    }
+    let head = needed(mut f.source, "head", starts[5], sizes[5])
+    let maxp = needed(mut f.source, "maxp", starts[9], sizes[9])
+    let hhea = needed(mut f.source, "hhea", starts[6], sizes[6])
+    let hmtx = needed(mut f.source, "hmtx", starts[7], sizes[7])
+    f.cmap = needed(mut f.source, "cmap", starts[3], sizes[3])
+    let loca = needed(mut f.source, "loca", starts[8], sizes[8])
+    f.glyf = needed(mut f.source, "glyf", starts[4], sizes[4])
+    measures(mut f, head, maxp, hhea, hmtx, loca)
+    if f.source.why == "" { characters(mut f) }
+    if f.source.why != "" then return f
+    for k in 0..4 {
+        let place = if k < 3 then k else 10
+        if starts[place] < 0 { continue }
+        let name = match k {
+            0 => "GDEF",
+            1 => "GPOS",
+            2 => "OS/2",
+            _ => "name",
+        }
+        let t = needed(mut f.source, name, starts[place], sizes[place])
+        f.source.work = 0
+        if f.source.why == "" {
+            match k {
+                0 => sorts(mut f, t),
+                1 => positions(mut f, t),
+                2 => heights(mut f, t),
+                _ => names(mut f, t),
+            }
+        }
+        if f.source.why != "" {
+            // The font is used without it.
+            f.source.why = ""
+            f.source.table = ""
+            f.source.at = 0
+            (mut f.dropped).push(name)
+        }
+    }
+    f
+}
+
+// A table's range, once it is known to be there and to lie in the file.
+fn needed(mut s: Source, name: str, start: int, size: int) -> Table {
+    if start < 0 {
+        fault(mut s, "missing_table", name, 0)
+    } else if start + size > s.bytes.len {
+        fault(mut s, "bad_table", name, 0)
+    }
+    if s.why != "" then none() else Table { name: name, start: start, size: size }
+}
+
+// A value that must lie between two others.
+fn within(mut s: Source, t: Table, at: int, v: int, low: int, high: int) {
+    if v < low || v > high { fault(mut s, "bad_value", t.name, at) }
+}
+
+fn measures(mut f: Font, head: Table, maxp: Table, hhea: Table, hmtx: Table, loca: Table) {
+    let magic = four_at(mut f.source, head, 12)
+    within(mut f.source, head, 12, magic, 0x5f0f3cf5, 0x5f0f3cf5)
+    f.em = two_at(mut f.source, head, 18)
+    within(mut f.source, head, 18, f.em, 16, 16384)
+    let long = two_at(mut f.source, head, 50)
+    within(mut f.source, head, 50, long, 0, 1)
+    f.glyphs = two_at(mut f.source, maxp, 4)
+    within(mut f.source, maxp, 4, f.glyphs, 1, 65535)
+    f.ascent = signed_at(mut f.source, hhea, 4)
+    f.descent = signed_at(mut f.source, hhea, 6)
+    let full = two_at(mut f.source, hhea, 34)
+    within(mut f.source, hhea, 34, full, 1, f.glyphs)
+    if 4 * full + 2 * (f.glyphs - full) > hmtx.size {
+        fault(mut f.source, "bad_table", "hmtx", hmtx.size)
+    }
+    // After a fault there is no such number of glyphs to make room for.
+    if f.source.why != "" {
+        return
+    }
+    for g in 0..f.glyphs {
+        let of = if g < full then g else full - 1
+        (mut f.advance).push(two_at(mut f.source, hmtx, 4 * of))
+    }
+    let step = if long == 1 then 4 else 2
+    if (f.glyphs + 1) * step > loca.size {
+        fault(mut f.source, "bad_table", "loca", loca.size)
+        return
+    }
+    var last: int = 0
+    for g in 0..f.glyphs + 1 {
+        let v = if long == 1 {
+            four_at(mut f.source, loca, 4 * g)
+        } else {
+            2 * two_at(mut f.source, loca, 2 * g)
+        }
+        within(mut f.source, loca, g * step, v, last, f.glyf.size)
+        if f.source.why != "" then return
+        (mut f.place).push(v)
+        last = v
+    }
+}
+
+// How good a subtable of characters is, by its platform and encoding; 0 is not usable.
+fn rank_of(platform: int, encoding: int) -> int {
+    if platform == 3 && encoding == 10 then return 4
+    if platform == 0 && (encoding == 4 || encoding == 6) then return 3
+    if platform == 3 && encoding == 1 then return 2
+    if platform == 0 && encoding <= 3 then return 1
+    0
+}
+
+fn characters(mut f: Font) {
+    let t = copy f.cmap
+    var best: int = 0
+    var at: int = 0
+    let count = two_at(mut f.source, t, 2)
+    for i in 0..count {
+        let platform = two_at(mut f.source, t, 4 + 8 * i)
+        let encoding = two_at(mut f.source, t, 6 + 8 * i)
+        let where = four_at(mut f.source, t, 8 + 8 * i)
+        let rank = rank_of(platform, encoding)
+        if f.source.why == "" && rank > best {
+            let form = two_at(mut f.source, t, where)
+            let wanted = if rank > 2 then 12 else 4
+            if form == wanted {
+                best = rank
+                at = where
+            }
+        }
+        if f.source.why != "" then return
+    }
+    if f.source.why != "" then return
+    if best == 0 {
+        fault(mut f.source, "bad_map", "cmap", 0)
+    } else if best > 2 {
+        groups(mut f, t, at)
+    } else {
+        f.short = true
+        segments(mut f, t, at)
+    }
+}
+
+fn run(mut f: Font, from: int, to: int, move_by: int, far: int) {
+    (mut f.from).push(from)
+    (mut f.to).push(to)
+    (mut f.move_by).push(move_by)
+    (mut f.far).push(far)
+}
+
+// Format 12.
+fn groups(mut f: Font, t: Table, at: int) {
+    let n = four_at(mut f.source, t, at + 12)
+    if f.source.why != "" then return
+    if at + 16 + 12 * n > t.size {
+        fault(mut f.source, "bad_table", "cmap", t.size)
+        return
+    }
+    var last: int = -1
+    for i in 0..n {
+        let p = at + 16 + 12 * i
+        let a = four_at(mut f.source, t, p)
+        let z = four_at(mut f.source, t, p + 4)
+        let g = four_at(mut f.source, t, p + 8)
+        if a <= last || z < a || z > 0x10ffff {
+            fault(mut f.source, "bad_map", "cmap", p)
+            return
+        }
+        run(mut f, a, z, g - a, -1)
+        last = z
+    }
+}
+
+// Format 4.
+fn segments(mut f: Font, t: Table, at: int) {
+    let twice = two_at(mut f.source, t, at + 6)
+    if twice == 0 || twice % 2 == 1 { fault(mut f.source, "bad_map", "cmap", at + 6) }
+    if at + 16 + 4 * twice > t.size { fault(mut f.source, "bad_table", "cmap", t.size) }
+    if f.source.why != "" then return
+    var last: int = -1
+    for i in 0..twice / 2 {
+        let p = at + 14 + 2 * i
+        let z = two_at(mut f.source, t, p)
+        let a = two_at(mut f.source, t, p + twice + 2)
+        let move_by = two_at(mut f.source, t, p + 2 * twice + 2)
+        let here = p + 3 * twice + 2
+        let far = two_at(mut f.source, t, here)
+        if a <= last || z < a {
+            fault(mut f.source, "bad_map", "cmap", p)
+            return
+        }
+        run(mut f, a, z, move_by, if far == 0 then -1 else here + far)
+        last = z
+    }
 }
 
 /// The glyph of a character, or 0, the missing glyph.
 pub(pkg) fn glyph(f: Font, cp: int) -> int {
-    0
-}
-
-/// How much further apart, in units, one kerning lookup puts two glyphs that follow each other.
-pub(pkg) fn kern(l: Lookup, a: int, b: int) -> int {
-    0
-}
-
-/// Whether a lookup passes over a glyph as if it were not there.
-pub(pkg) fn unseen(f: Font, l: Lookup, g: int) -> bool {
-    false
-}
-
-// Where a mark's origin goes, counted from the origin of the letter it stands on.
-struct Spot {
-    pub(pkg) found: bool,
-    pub(pkg) x: int,
-    pub(pkg) y: int,
-}
-
-/// The place of a mark on a letter. Of several lookups that know one, the last wins.
-pub(pkg) fn spot(f: Font, letter: int, mark: int) -> Spot {
-    Spot { found: false, x: 0, y: 0 }
-}
-
-/// Points, whether each is on the curve, and the last point of each contour. If `why` is not empty the glyph is broken, at
-/// that place in `glyf`, and the lists mean nothing.
-struct Outline {
-    pub(pkg) x: List[int],
-    pub(pkg) y: List[int],
-    pub(pkg) on: List[bool],
-    pub(pkg) ends: List[int],
-    pub(pkg) why: str,
-    pub(pkg) at: int,
-}
-
-/// The outline of glyph `g`, which exists.
-pub(pkg) fn outline(f: Font, g: int) -> Outline {
-    Outline {
-        x: List[int](),
-        y: List[int](),
-        on: List[bool](),
-        ends: List[int](),
-        why: "",
-        at: 0,
+    var low: int = 0
+    var high = f.to.len
+    // The first run that ends at or after the character is in low..high, if there is one.
+    while low < high {
+        let middle = (low + high) / 2
+        if f.to[middle] < cp {
+            low = middle + 1
+        } else {
+            high = middle
+        }
     }
+    if low >= f.to.len || f.from[low] > cp then return 0
+    var g = cp + f.move_by[low]
+    if f.far[low] >= 0 {
+        let at = f.far[low] + 2 * (cp - f.from[low])
+        if at + 2 > f.cmap.size then return 0
+        let p = f.cmap.start + at
+        let v = byte_at(f.source.bytes, p) * 256 + byte_at(f.source.bytes, p + 1)
+        if v == 0 then return 0
+        g = v + f.move_by[low]
+    }
+    if f.short { g = g % 65536 }
+    if g < f.glyphs then g else 0
 }
