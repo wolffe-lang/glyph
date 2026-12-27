@@ -1,0 +1,36 @@
+# glyph
+
+The font library of aurora, a desktop for [PAX](https://github.com/wolffe-lang/pax), written in
+[wolf](https://github.com/wolffe-lang/wolf-lang). It reads scalable fonts, measures and lays out lines of text, and will draw them
+with [pigment](https://github.com/wolffe-lang/pigment).
+
+**Status: early.** It reads TrueType outlines, characters, advances, kerning and the places of accents. It draws nothing yet.
+
+## What it promises
+
+- **A font is untrusted.** Every byte is read only after its place was checked. A broken font is refused by name, and one broken
+  glyph is that glyph's trouble alone. [docs/READING.md](docs/READING.md) says what is checked and what each fault is called.
+- **Two readers.** The tests have a reader of their own, written from the same page and sharing no code. Both must give the same
+  answer for sound fonts, for fonts cut at every byte, for forged ones and for thousands with random damage.
+- **Tests first.** Every row was committed failing before the code that turns it green, and planted faults show that rows can fail.
+
+The programs inside fonts that adjust their outlines are never run.
+
+## Working on it
+
+```sh
+python3 -I tools/fetch-toolchain     # the pinned wolf and lupin, into .wolf-bin/
+python3 -I tools/check-source        # licences, fonts, copied files, formatting, no raw memory
+python3 -I tools/check-rows          # every row, on all three engines
+python3 -I tools/check-plants        # each planted fault turns its own rows red
+```
+
+Python 3.11 or later. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules, among them which sources may be read.
+
+## Licence
+
+GPL-3.0-or-later, with the wolf Training Data Permission
+([LICENSE](LICENSE), [LICENSE-TRAINING-DATA](LICENSE-TRAINING-DATA)).
+**Except `fonts/`:** the typefaces there, Inter and JetBrains Mono, are others' work under the SIL Open Font License 1.1, not the GPL,
+and the Training Data Permission does not cover them. [fonts/README.md](fonts/README.md) has their notices, which must travel with
+them; [notices/](notices/README.md) lists what else others made.
