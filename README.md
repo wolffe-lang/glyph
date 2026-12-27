@@ -22,6 +22,15 @@ The programs inside fonts that adjust their outlines are never run.
 glyph's own files contain no `unsafe`. One file copied unchanged from [yew](https://github.com/wolffe-lang/yew), `unicode/width.lu`,
 does, for a setting that glyph never touches; `tools/check-source` holds the copies to their digests and our own files to the rule.
 
+## Using it
+
+Keep glyph and pigment in one directory, pigment at the commit in `pins/pigment`, and name both in your `wolf.pkg`. wolf refuses a second
+copy of a package. [tests/consumer/main.lu](tests/consumer/main.lu) is a small program that draws a word.
+
+`draw` and `draw_cell` may be called anywhere, also inside a `region` that ends before the book does: the pictures they keep are memory from
+C's allocator, which no region owns. The checked machine of wolf 0.2.48 and lupin 0.1.64 still report such a program as undefined
+([wolf-lang#1576](https://github.com/wolffe-lang/wolf-lang/issues/1576)), so in a test that runs on those two, draw outside of the region.
+
 ## Working on it
 
 ```sh
