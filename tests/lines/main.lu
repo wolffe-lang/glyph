@@ -95,6 +95,7 @@ fn answer(k: glyph.Book, face: int, word: str, asked: str) {
             let steps_said = joined(take steps)
             print("text {asked}: {w} | {carets_said} | {places_said} | {steps_said}")
         },
+        "width" => print("width {asked}: {w}"),
         "shape" => {
             var out = List[str]()
             for p in glyph.placed(k, face, s) { (mut out).push("{p.glyph}:{p.x},{p.y}") }

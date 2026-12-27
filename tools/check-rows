@@ -132,6 +132,8 @@ def line_answers(asks, fonts):
             steps = [f"{max((x for x in stops[:-1] if x < i), default=0)}<{min((x for x in stops if x > i), default=n)}" for i in range(n + 1)]
             out.append(f"{ask}: {w} | " + " ".join(str(f.caret(text, i)) for i in range(-1, n + 2)) + " | "
                        + " ".join(str(f.byte(text, x)) for x in range(-1, min(w, 200) + 2)) + " | " + " ".join(steps))
+        elif word == "width":
+            out.append(f"{ask}: {w}")
         elif word == "shape":
             out.append(f"{ask}: " + " ".join(f"{g}:{x},{y}" for g, x, y, _ in f.shape(text)[0]))
         elif word == "lines":
@@ -168,14 +170,23 @@ def random_texts(count):
     return ["".join(r.choice(letters) for _ in range(r.randrange(1, 24))) for _ in range(count)]
 
 
+def mixed_texts(count):
+    """Texts of all kinds of characters beside each other: plain, accented, silent, missing, Greek, Cyrillic, and past the direct table."""
+    r = random.Random(20261228)
+    kinds = ["AVToWay.,- ", "0147", "\u00e9\u00c5\u0142\u0110", "\u0301\u0308\u0327", "\u0413\u0422\u0410\u0443\u0434", "\u0391\u03a4\u03bb\u03c5", "\u201c\u2019\u2013\u2026",
+             "\u200b\u00ad\ufe0f", "\n\u202e\u4e2d", "\u2190\u2260\U0001F600"]
+    return ["".join(r.choice(r.choice(kinds)) for _ in range(r.randrange(1, 30))) for _ in range(count)]
+
+
 def everything(name, f):
     last = f.glyphs - 1
     return [f"font {name}", f"advance 0 {last}", f"outline 0 {last}", f"pairs 0 {last}", f"spots 0 {last}", f"unseen 0 {last}"]
 
 
-def spoiled(good, count):
-    """Sound fonts with bytes changed, removed, doubled and spliced, mostly in the tables that are read."""
-    r = random.Random(20261226)
+def spoiled(good, count, seed=20261226, aim=False):
+    """Sound fonts with bytes changed, removed, doubled and spliced. With `aim` half of the damage goes to a table chosen first, so that a small one
+    is hit as often as a large one."""
+    r = random.Random(seed)
     out = {}
     names = sorted(good)
     for i in range(count):
@@ -183,6 +194,10 @@ def spoiled(good, count):
         for _ in range(r.choice((1, 1, 1, 2, 4))):
             n = len(data)
             spot = r.randrange(12) if r.random() < 0.03 else r.randrange(n)
+            if aim and r.random() < 0.5:
+                at = 12 + 16 * r.randrange(max(1, int.from_bytes(data[4:6], "big") % 32))
+                start, size = (int.from_bytes(data[at + k:at + k + 4], "big") for k in (8, 12))
+                spot = min(n - 1, start + r.randrange(max(1, min(size, n))))
             kind = r.randrange(6)
             if kind < 3:
                 data[spot] = r.choice((0, 1, 255, 128, 127, r.randrange(256), data[spot] ^ 1 << r.randrange(8)))
@@ -261,6 +276,10 @@ def rows():
         out[f"even.{name}"] = ("lines", [x for size in (704, 832, 64 * reader.Font(fonts[name]).em)
                                         for x in (f"font {name} {size} even", *ask(("text", "shape"), NUMBERS), *ask(("lines", "shorten"), NUMBERS[:2]))], False, {})
     out["even.small"] = ("lines", ["font digits 832 even", *ask(("text", "shape", "lines", "shorten"), NUMBERS[:6]), "font digits 832", *ask(("text", "shape"), NUMBERS[:6])], True, {})
+    # At one unit a pixel, so that nothing is hidden by rounding.
+    texts = ask(["width"], mixed_texts(400))
+    out["width"] = ("lines", [x for n in ("plain", "far", "bare", "digits", *sorted(ship)) for e in ("", " even") for x in (f"font {n} {64 * reader.Font(fonts[n]).em}{e}", *texts)], False, {})
+    out["width.small"] = ("lines", [x for e in ("", " even") for x in (f"font digits 64000{e}", *texts[:60])], True, {})
     # Asked at one unit a pixel, and answered by another program besides.
     recorded, name = {}, None
     for x in (ROOT / "tests/shaped.txt").read_text().split("\n"):

@@ -37,6 +37,8 @@ even.JetBrainsMono-Bold
 even.JetBrainsMono-BoldItalic
 even.JetBrainsMono-Italic
 even.JetBrainsMono-Regular
+width
+width.small
 outside.Inter-Regular
 outside.Inter-SemiBold
 outside.JetBrainsMono-Bold

@@ -22,6 +22,7 @@
 | `font NAME SIZE`, `font NAME SIZE even` | use a font at a size in 1/64 pixel, and with even digits: ascent and line height |
 | `open NAME` | open the file, and what the calls about a font say of it: its fault, or its family, which of five characters it has, and what was dropped |
 | `text T` | its width; the caret before each byte; the byte nearest each pixel; the cluster before and after each byte |
+| `width T` | its width alone |
 | `lines T`, `shorten T` | the lines, and the two shortened forms, at many widths from 0 to just past its own |
 | `shape T` | each glyph and its place, in units |
 | `steady T` | how much memory calls leave with their caller: none, or little more than what they answer |
