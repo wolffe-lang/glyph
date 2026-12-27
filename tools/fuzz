@@ -5,7 +5,7 @@
 
 N fonts are damaged copies of the small ones tools/make_fonts.py makes, M of the ones in fonts/. For each the library and the second reader
 must give the same answers: what it holds or its fault, its characters, outlines, kerning and marks, and how texts are measured, broken and
-shortened. The library runs in batches, each a process of its own with at most 1 GiB of address space (where the system enforces that) and 120
+shortened. The library runs in batches, each a process of its own that may hold at most 1 GiB of memory at its peak and take 120
 seconds. A font that is answered differently, or that ends the program, is written to DIR with both answers.
 """
 import argparse
@@ -38,11 +38,6 @@ def rows():
 R = rows()
 
 
-def bounded():
-    if sys.platform != "darwin":
-        resource.setrlimit(resource.RLIMIT_AS, (ROOM, ROOM))
-
-
 def questions(fonts, kind):
     """For the two programs. Only some glyphs of a font are asked about, spread over all it has."""
     read, lines, opened = [], [], 0
@@ -66,9 +61,13 @@ def questions(fonts, kind):
 def run(home, program, asks):
     (home / "asks").write_text("\n".join(asks) + "\n")
     try:
-        got = subprocess.run([WORK / program / "main.bin", "asks"], cwd=home, capture_output=True, timeout=120, preexec_fn=bounded)
+        got = subprocess.run([WORK / program / "main.bin", "asks"], cwd=home, capture_output=True, timeout=120)
     except subprocess.TimeoutExpired:
         return [], "more than 120 s"
+    # The largest of this worker's children so far; macOS counts bytes, Linux KiB.
+    peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss * (1 if sys.platform == "darwin" else 1024)
+    if peak > ROOM:
+        return [], f"held {peak >> 20} MiB at its peak"
     end = "" if got.returncode == 0 else f"exit {got.returncode} {got.stderr.decode('utf-8', 'replace')[-300:]}"
     return got.stdout.decode("utf-8", "replace").split("\n")[:-1], end
 
