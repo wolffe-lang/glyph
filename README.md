@@ -42,7 +42,7 @@ python3 -I tools/check-rows          # every row, on all three engines
 python3 -I tools/check-consumer      # another program can use glyph as a package
 python3 -I tools/check-plants        # each planted fault turns its own rows red
 python3 -I tools/bench --check       # how long the calls take; names in any script stay near plain ones
-python3 -I tools/fuzz --made 200000 --shipped 4000     # the long run of damaged fonts, about half an hour
+python3 -I tools/fuzz --woven 60000 --made 100000 --shipped 2000     # the long run of damaged and odd fonts, most of an hour
 ```
 
 Python 3.11 or later. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules, among them which sources may be read.
