@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Record what HarfBuzz's hb-shape makes of some text in the fonts that ship, as data for the rows.
+
+    python3 -I tools/record-shapes HB_SHAPE
+
+It is an opinion from outside: a program that is run and never read. Only kerning and marks are on, which is what glyph does. The answers go
+to tests/shaped.txt; nothing else needs the program. Texts are chosen so that no accent has a ready letter, which hb-shape would use.
+"""
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PAIRS = [chr(c) for c in range(33, 127) if chr(c) != "\\"] + list("éüñßøŁğ–—“”’…")
+LINES = ["The quick brown fox jumps over the lazy dog.", "AVATAR Wave, To. Type: Yes/No \"LT\" (1987)", "Report draft 7 (copy).pdf", "Приложения, Ελληνικά", "x\u0301 q\u0308 V\u0301A \u0416\u0301",
+         "12,345.67 MB", "x\u0301\u0301", "naïve café – “quoted”"]
+
+
+def spelled(text):
+    return "".join(c if 32 < ord(c) < 127 and c != "\\" else f"\\{ord(c)};" for c in text)
+
+
+def main():
+    program = sys.argv[1]
+    out = ["# What hb-shape answers with only kerning and marks, in font units: tools/record-shapes made this.",
+           "# " + subprocess.run([program, "--version"], capture_output=True, text=True).stdout.splitlines()[0]]
+    off = "-calt,-ccmp,-liga,-clig,-rlig,-locl,-mkmk"
+    for path in sorted((ROOT / "fonts").glob("*/*.ttf")):
+        def shape(texts):
+            with tempfile.NamedTemporaryFile("w", suffix=".txt") as f:
+                f.write("\n".join(texts) + "\n")
+                f.flush()
+                said = subprocess.run([program, "--no-glyph-names", "--no-clusters", "--font-size=upem", f"--features={off}", f"--text-file={f.name}", path],
+                                      capture_output=True, text=True, check=True).stdout.splitlines()
+            assert len(said) == len(texts)
+            return [[(int(g), int(x or 0), int(y or 0), int(a)) for g, x, y, a in re.findall(r"(\d+)(?:@(-?\d+),(-?\d+))?\+(-?\d+)", line)] for line in said]
+        out.append(f"font {path.stem}")
+        alone = {c: got[0][3] for c, got in zip(PAIRS, shape(PAIRS))}
+        texts = [a + b for a in PAIRS for b in PAIRS]
+        moved = {}
+        for t, got in zip(texts, shape(texts)):
+            v = sum(g[3] for g in got) - alone[t[0]] - alone[t[1]]
+            if v:
+                moved.setdefault(t[0], []).append(f"{ord(t[1])}:{v}")
+        out += [f"kerned {ord(a)}: " + " ".join(moved[a]) for a in PAIRS if a in moved]
+        for text, got in zip(LINES, shape(LINES)):
+            pen, spots = 0, []
+            for g, x, y, a in got:
+                spots.append(f"{g}:{pen + x},{y}")
+                pen += a
+            out.append(f"shape {spelled(text)}: " + " ".join(spots))
+    (ROOT / "tests/shaped.txt").write_text("\n".join(out) + "\n")
+    print(f"wrote {len(out)} lines")
+
+
+if __name__ == "__main__":
+    main()
