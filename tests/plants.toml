@@ -56,9 +56,10 @@ name = "take a place in the list of characters from the wrong start"
 file = "sfnt/font.lu"
 within = "fn segments("
 edits = [["here + far)", "here + far + 2)"]]
-red = ["cache.*", "cmap", "cut", "cut.small", "draw.forged", "draw.fuzz", "draw.large", "draw.random", "draw.scratch", "draw.small", "even.small",
-       "fuzz", "fuzz.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "picture.small.accents",
-       "picture.small.cells", "picture.small.letters", "picture.small.missing", "picture.small.unfitted", "width", "width.small"]
+red = ["cache.*", "cmap", "cut", "cut.small", "draw.forged", "draw.fuzz", "draw.large", "draw.random", "draw.scratch", "draw.small",
+       "even.accents", "even.small", "fuzz", "fuzz.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text",
+       "picture.small.accents", "picture.small.cells", "picture.small.letters", "picture.small.missing", "picture.small.unfitted", "width",
+       "width.small"]
 
 [[plant]]
 name = "count an extension from the lookup"
@@ -66,12 +67,12 @@ file = "sfnt/layout.lu"
 within = "fn positions("
 edits = [["s += four_at(mut f.source, t, s + 4)", "s = at + four_at(mut f.source, t, s + 4)"]]
 red = ["cache.same", "cmap", "cut", "cut.small", "draw.forged", "draw.fuzz", "draw.random", "draw.scratch", "draw.small", "even.Inter-Regular",
-       "even.Inter-SemiBold", "even.small", "forged", "forged.small", "fuzz", "fuzz.small", "line.Inter-Regular", "line.Inter-SemiBold",
-       "line.lines", "line.random", "line.shorten", "line.small", "line.text", "open", "outside.Inter-Regular", "outside.Inter-SemiBold",
-       "picture.accent.row", "picture.accents", "picture.even", "picture.inter.11.letters", "picture.inter.13.dark", "picture.inter.13.letters",
-       "picture.inter.19", "picture.inter.22.letters", "picture.inter.26.letters", "picture.inter.signs", "picture.kerned", "picture.missing",
-       "picture.scripts", "picture.small.accents", "picture.small.cells", "picture.small.letters", "picture.small.unfitted", "read.Inter-Regular",
-       "read.Inter-SemiBold", "read.digits", "read.old", "read.plain", "width", "width.small"]
+       "even.Inter-SemiBold", "even.accents", "even.small", "forged", "forged.small", "fuzz", "fuzz.small", "line.Inter-Regular",
+       "line.Inter-SemiBold", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "open", "outside.Inter-Regular",
+       "outside.Inter-SemiBold", "picture.accent.row", "picture.accents", "picture.even", "picture.inter.11.letters", "picture.inter.13.dark",
+       "picture.inter.13.letters", "picture.inter.19", "picture.inter.22.letters", "picture.inter.26.letters", "picture.inter.signs",
+       "picture.kerned", "picture.missing", "picture.scripts", "picture.small.accents", "picture.small.cells", "picture.small.letters",
+       "picture.small.unfitted", "read.Inter-Regular", "read.Inter-SemiBold", "read.digits", "read.old", "read.plain", "width", "width.small"]
 
 [[plant]]
 name = "add up all rules of a lookup, not only the first that fits"
@@ -96,7 +97,8 @@ name = "put a mark at the pen"
 file = "line.lu"
 within = "pub(pkg) fn placed("
 edits = [["if on.found {", "if on.found && p.units < 0 {"]]
-red = ["cache.same", "draw.fuzz", "draw.random", "draw.small", "outside.*", "picture.accents", "picture.small.accents", "picture.small.cells"]
+red = ["cache.same", "draw.fuzz", "draw.random", "draw.small", "even.accents", "outside.*", "picture.accents", "picture.small.accents",
+       "picture.small.cells"]
 
 [[plant]]
 name = "round the width of each letter"
@@ -119,8 +121,9 @@ name = "count the spaces at a line's end"
 file = "wrap.lu"
 within = "fn line("
 edits = [["while end > a && is_only(c, end - 1, SPACE) { end -= 1 }", ""]]
-red = ["even.*", "line.Inter-Regular", "line.Inter-SemiBold", "line.JetBrainsMono-Bold", "line.JetBrainsMono-BoldItalic",
-       "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.lines", "line.random", "line.small"]
+red = ["even.Inter-Regular", "even.Inter-SemiBold", "even.JetBrainsMono-Bold", "even.JetBrainsMono-BoldItalic", "even.JetBrainsMono-Italic",
+       "even.JetBrainsMono-Regular", "even.small", "line.Inter-Regular", "line.Inter-SemiBold", "line.JetBrainsMono-Bold",
+       "line.JetBrainsMono-BoldItalic", "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.lines", "line.random", "line.small"]
 
 [[plant]]
 name = "begin a line with what closes a word"
@@ -134,8 +137,9 @@ name = "forget how wide the ellipsis is"
 file = "wrap.lu"
 within = "fn joined("
 edits = [["for cp in sign { write(f, mut p, cp) }", ""]]
-red = ["even.*", "line.Inter-Regular", "line.Inter-SemiBold", "line.JetBrainsMono-Bold", "line.JetBrainsMono-BoldItalic",
-       "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.random", "line.shorten", "line.small"]
+red = ["even.Inter-Regular", "even.Inter-SemiBold", "even.JetBrainsMono-Bold", "even.JetBrainsMono-BoldItalic", "even.JetBrainsMono-Italic",
+       "even.JetBrainsMono-Regular", "even.small", "line.Inter-Regular", "line.Inter-SemiBold", "line.JetBrainsMono-Bold",
+       "line.JetBrainsMono-BoldItalic", "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.random", "line.shorten", "line.small"]
 
 [[plant]]
 name = "cut between the characters of a cluster"
@@ -171,7 +175,7 @@ name = "leave an even digit at the left of its room"
 file = "line.lu"
 within = "fn write("
 edits = [["p.letter_at = p.units + sfnt.half(p.even - f.advance[g], 2)", "p.letter_at = p.units"]]
-red = ["draw.random", "even.Inter-Regular", "even.Inter-SemiBold", "even.small"]
+red = ["draw.random", "even.Inter-Regular", "even.Inter-SemiBold", "even.accents", "even.small"]
 
 [[plant]]
 name = "leave the working lists of a broken text with the caller"
