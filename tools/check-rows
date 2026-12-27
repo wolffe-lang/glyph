@@ -1,0 +1,415 @@
+#!/usr/bin/env python3
+"""Run the rows.
+
+    python3 -I tools/check-rows [--engine native|checked|lupin] [--tree DIR] [--row NAME ...]
+
+A row is a file of questions about fonts or lines of text. The library answers them in tests/read and tests/lines, on each engine,
+and tools/reader.py and tools/lines.py, which share nothing with it, answer the same. Every line must agree. The forged fonts have a
+third answer, worked out by hand; the fonts that ship have one from outside, recorded in tests/shaped.txt.
+
+    native    the release build, all questions
+    checked   the compiler's checked machine, the questions marked small
+    lupin     the interpreter, likewise
+"""
+import argparse
+import hashlib
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lines as layout  # noqa: E402
+import make_fonts  # noqa: E402
+import reader  # noqa: E402
+from said import errors  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+WORK = ROOT / ".work" / "rows"
+SECONDS = 300
+FUZZ = 2000
+PROGRAMS = ("read", "lines")
+
+
+def tool(name):
+    return (ROOT / ".wolf-bin" / "bin" / name).resolve()
+
+
+# ---- the second reader's answers
+
+def opened(f):
+    lost = "".join(" " + x for x in f.dropped)
+    return f"opens em={f.em} glyphs={f.glyphs} {f.ascent} {f.descent} {f.small} {f.tall} family={f.family} dropped{lost}"
+
+
+def answers(asks, fonts):
+    out, f = [], None
+    for line in asks:
+        words = line.split()
+        if words[0] in ("font", "cut"):
+            data = fonts[words[1]]
+            try:
+                f = reader.Font(data if words[0] == "font" else data[:int(words[2])])
+                out.append(f"{line}: {opened(f)}")
+            except reader.Fault as e:
+                f = None
+                out.append(f"{line}: fault {e}")
+            continue
+        if f is None:
+            continue
+        a, b = int(words[1]), int(words[2])
+        span = range(a, b + 1)
+        if words[0] == "map":
+            out.append(f"map {a} {b}: " + " ".join(str(f.glyph(c)) for c in span))
+        elif words[0] == "advance":
+            out.append(f"advance {a} {b}: " + " ".join(str(f.advance[g]) for g in span))
+        elif words[0] == "outline":
+            for g in span:
+                try:
+                    text = " ".join(" ".join(f"{x},{y}" + ("" if on else "~") for x, y, on in c) + ";" for c in f.outline(g))
+                    out.append(f"outline {g} {text}")
+                except reader.Fault as e:
+                    out.append(f"outline {g} fault {e.why} {e.at}")
+        elif words[0] == "pairs":
+            for k, (_, _, rules) in enumerate(f.kern):
+                for x in span:
+                    row = [(y, next((v for r in rules if (v := r(x, y)) is not None), 0)) for y in span]
+                    if any(v for _, v in row):
+                        out.append(f"pairs {k} {x}: " + " ".join(f"{y}:{v}" for y, v in row if v))
+        elif words[0] == "spots":
+            for x in span:
+                row = [(y, f.spot(x, y)) for y in span]
+                if any(s for _, s in row):
+                    out.append(f"spots {x}: " + " ".join(f"{y}:{s[0]},{s[1]}" for y, s in row if s))
+        elif words[0] == "unseen":
+            for k, (flag, which, _) in enumerate(f.kern):
+                out.append(f"unseen {k}: " + " ".join(str(g) for g in span if f.unseen(flag, which, g)))
+    return out + ["DONE"]
+
+
+def spelled(text):
+    return "".join(c if 32 < ord(c) < 127 and c != "\\" else f"\\{ord(c)};" for c in text)
+
+
+def plain(text):
+    return re.sub(r"\\(\d+);", lambda m: chr(int(m[1])), text)
+
+
+def widths(w):
+    return [*range(0, w + 2, 1 + w // 60), w - 1, w]
+
+
+def line_answers(asks, fonts):
+    out, f = [], None
+    for ask in asks:
+        word, _, rest = ask.partition(" ")
+        if word == "open":
+            if rest not in fonts:
+                out.append(f"{ask}: not_found")
+                continue
+            try:
+                g = reader.Font(fonts[rest])
+            except reader.Fault as e:
+                out.append(f"{ask}: bad_font {e.why} {e.table} {e.at}")
+                continue
+            has = " ".join(str(c not in layout.SHOWN and g.glyph(c) > 0).lower() for c in (65, 90, 10, 0x2026, 0x202E))
+            out.append(f"{ask}: {g.family} has {has} dropped" + "".join(" " + x for x in g.dropped))
+            continue
+        if word == "font":
+            name, size, *even = rest.split()
+            f = layout.Face(reader.Font(fonts[name]), int(size), bool(even))
+            out.append(f"{ask}: {f.ascent()} {f.height()}")
+            continue
+        text = plain(rest)
+        w = f.width(text)
+        if word == "text":
+            n = len(text.encode())
+            stops = [x for x, _ in f.carets(text)]
+            steps = [f"{max((x for x in stops[:-1] if x < i), default=0)}<{min((x for x in stops if x > i), default=n)}" for i in range(n + 1)]
+            out.append(f"{ask}: {w} | " + " ".join(str(f.caret(text, i)) for i in range(-1, n + 2)) + " | "
+                       + " ".join(str(f.byte(text, x)) for x in range(-1, min(w, 200) + 2)) + " | " + " ".join(steps))
+        elif word == "shape":
+            out.append(f"{ask}: " + " ".join(f"{g}:{x},{y}" for g, x, y, _ in f.shape(text)[0]))
+        elif word == "lines":
+            for x in widths(w):
+                got = f.lines(text, x, 0)
+                out.append(f"{ask} in {x}: " + " ".join(f"{a}-{b}/{c}/{d}" for a, b, c, d in got) + f" first {min(2, len(got))}")
+        elif word == "shorten":
+            out += [f"{ask} to {x}: {spelled(f.shorten(text, x, False))} {spelled(f.shorten(text, x, True))}" for x in widths(w)]
+        elif word == "kerned":
+            one = {c: f.width(c) for c in text}
+            for a in text:
+                moved = [(b, v) for b in text if (v := f.width(a + b) - one[a] - one[b])]
+                if moved:
+                    out.append(f"kerned {ord(a)}: " + " ".join(f"{ord(b)}:{v}" for b, v in moved))
+    return out + ["DONE"]
+
+
+# ---- the rows
+
+# In the made fonts most letters are missing, which is part of what is asked.
+TEXTS = ["", "A", " ", "VAVA AV.", "AVo-c", "A\u0301B", "\u0301A", "A\u0301\u0308o\u0308 \u0308", "-a A-v 3-4 a--b A-", "A) A !A .", "Ao\r\nB\rv\n", "\n\nA\n",
+         "o\u2028A\u2029", "A\u202eexe.o", "o\u200bA\u00adv\u2060V", "\U0001F1E9\U0001F1EA\U0001F1EB\U0001F1F7\U0001F1EC", "\U0001F468\u200d\U0001F469\u200d\U0001F467 A",
+         "o\tA", "AAAAAAAAAAAAAAAA", "A   ov   A", "   A", "A   ", "o\u2019v \u2014A\u2014o A\u2010v", "\u4e2d\u6587 A", "A\u0085v\\o", "Ao vA oo.AA o-A vvv AoAo c"]
+NUMBERS = ["1,117.41 A1V", "10 of 7110-1", "1111", "0000", "7171", "A1\u03011 1A", "17 MB (1987)", "0123456789"]
+SENTENCES = ["The quick brown fox jumps over the lazy dog, twice.", "Report draft 7 (copy) \u2013 final-version_2026-12-27.tar.gz", "AVATAR To. We, \"LT\" x\u0301q\u0308",
+             "na\u00efve caf\u00e9 \u2014 \u041f\u0440\u0438\u043b\u043e\u0436\u0435\u043d\u0438\u044f"]
+
+
+def random_texts(count):
+    r = random.Random(20261227)
+    letters = "AoVvc  -.\u0301\u0308\u2026B\n\u2014)3"
+    return ["".join(r.choice(letters) for _ in range(r.randrange(1, 24))) for _ in range(count)]
+
+
+def everything(name, f):
+    last = f.glyphs - 1
+    return [f"font {name}", f"advance 0 {last}", f"outline 0 {last}", f"pairs 0 {last}", f"spots 0 {last}", f"unseen 0 {last}"]
+
+
+def spoiled(good, count):
+    """Sound fonts with bytes changed, removed, doubled and spliced, mostly in the tables that are read."""
+    r = random.Random(20261226)
+    out = {}
+    names = sorted(good)
+    for i in range(count):
+        data = bytearray(good[r.choice(names)])
+        for _ in range(r.choice((1, 1, 1, 2, 4))):
+            n = len(data)
+            spot = r.randrange(12) if r.random() < 0.03 else r.randrange(n)
+            kind = r.randrange(6)
+            if kind < 3:
+                data[spot] = r.choice((0, 1, 255, 128, 127, r.randrange(256), data[spot] ^ 1 << r.randrange(8)))
+            elif kind == 3 and spot + 1 < n:
+                data[spot:spot + 2] = r.choice((0, 1, 0xFFFF, 0x7FFF, 0x8000, n & 0xFFFF)).to_bytes(2, "big")
+            elif kind == 4:
+                size = r.randrange(1, 9)
+                del data[spot:spot + size]
+            else:
+                other = good[r.choice(names)]
+                far = r.randrange(len(other))
+                size = r.randrange(1, 40)
+                data[spot:spot + size] = other[far:far + size]
+        out[f"fuzz-{i}"] = bytes(data)
+    return out
+
+
+def rows():
+    """name: (program, questions, small, answers from elsewhere)"""
+    good = make_fonts.sound()
+    bad = make_fonts.forged()
+    fonts = good | {k: v for k, (v, _) in bad.items()} | spoiled(good, FUZZ)
+    out = {}
+    out["cmap"] = ([x for n in good for x in (f"font {n}", "map 0 1023", "map 8190 8240", "map 65500 65600", "map 128500 128600", "map 1114100 1114111")], True, {})
+    for n in good:
+        out[f"read.{n}"] = (everything(n, reader.Font(good[n])), True, {})
+    asks, by_hand = [], {}
+    for n, (_, answer) in bad.items():
+        asks.append(f"font {n}")
+        if answer.startswith("fault"):
+            by_hand[f"font {n}"] = answer
+        elif answer.startswith("outline"):
+            which = answer.split()[1]
+            asks.append(f"outline {which} {which}")
+            by_hand[f"font {n}"] = (answer,)
+        else:
+            by_hand[f"font {n}"] = answer
+    out["forged"] = (asks, False, by_hand)
+    small = [x for x in asks if "same-table" not in x and "doubles" not in x and x != "outline 1 1"]
+    out["forged.small"] = (small, True, {})
+    out["cut"] = ([x for n in good for i in range(len(good[n])) for x in (f"cut {n} {i}", "map 60 70", "outline 0 19", "pairs 0 19")], False, {})
+    out["cut.small"] = ([x for i in range(0, len(good["plain"]), 61) for x in (f"cut plain {i}", "map 60 70", "outline 0 19")], True, {})
+
+    def fuzz(which):
+        asks = []
+        for i in which:
+            asks += [f"font fuzz-{i}", "map 0 1023"]
+            try:
+                last = min(reader.Font(fonts[f"fuzz-{i}"]).glyphs, 40) - 1
+                asks += [f"{w} 0 {last}" for w in ("advance", "outline", "pairs", "spots", "unseen")]
+            except reader.Fault:
+                pass
+        return asks
+    out["fuzz"] = (fuzz(range(FUZZ)), False, {})
+    out["fuzz.small"] = (fuzz(range(0, FUZZ, 100)), True, {})
+    # The fonts that ship, if they are here.
+    for f in sorted((ROOT / "fonts").glob("*/*.ttf")):
+        fonts[f.stem] = f.read_bytes()
+        g = reader.Font(fonts[f.stem])
+        out[f"read.{f.stem}"] = ([f"font {f.stem}", "map 0 12287", "map 64000 65535", "map 119000 131000", f"advance 0 {g.glyphs - 1}", f"outline 0 {g.glyphs - 1}",
+                                  "pairs 0 400", "spots 0 400", f"unseen 0 {g.glyphs - 1}"], False, {})
+    out = {k: ("read", *v) for k, v in out.items()}
+
+    def ask(words, texts):
+        return [f"{w} {spelled(t)}" for t in texts for w in words]
+    three = ("text", "lines", "shorten")
+    for word in three:
+        out[f"line.{word}"] = ("lines", [x for font in ("plain 832", "far 1248", "bare 704", "plain 13", "far 9999999") for x in (f"font {font}", *ask([word], TEXTS))], False, {})
+    out["line.small"] = ("lines", ["font plain 832", *ask(three, TEXTS[3:9])], True, {})
+    out["open"] = ("lines", [f"open {n}" for n in ("nowhere", *good, *bad)], False, {})
+    out["line.random"] = ("lines", ["font plain 832", *ask(three, random_texts(150)), "font old 704", *ask(three, random_texts(60))], False, {})
+    ship = {f.stem for f in (ROOT / "fonts").glob("*/*.ttf")} & set(fonts)
+    for name in sorted(ship):
+        out[f"line.{name}"] = ("lines", [x for size in (832, 1248) for x in (f"font {name} {size}", *ask(three, SENTENCES))], False, {})
+        out[f"even.{name}"] = ("lines", [x for size in (704, 832, 64 * reader.Font(fonts[name]).em)
+                                        for x in (f"font {name} {size} even", *ask(("text", "shape"), NUMBERS), *ask(("lines", "shorten"), NUMBERS[:2]))], False, {})
+    out["even.small"] = ("lines", ["font digits 832 even", *ask(("text", "shape", "lines", "shorten"), NUMBERS[:6]), "font digits 832", *ask(("text", "shape"), NUMBERS[:6])], True, {})
+    # Asked at one unit a pixel, and answered by another program besides.
+    recorded, name = {}, None
+    for x in (ROOT / "tests/shaped.txt").read_text().split("\n"):
+        if x.startswith("font "):
+            name = x[5:]
+            recorded[name] = []
+        elif x and x[0] != "#":
+            recorded[name].append(x)
+    letters = [chr(c) for c in range(33, 127) if chr(c) != "\\"] + list("\u00e9\u00fc\u00f1\u00df\u00f8\u0141\u011f\u2013\u2014\u201c\u201d\u2019\u2026")
+    for name, said in recorded.items():
+        asks = [f"font {name} {64 * reader.Font(fonts[name]).em}", f"kerned {spelled(''.join(letters))}", *(x.split(": ")[0] for x in said if x.startswith("shape"))]
+        out[f"outside.{name}"] = ("lines", asks, False, said)
+    if set(recorded) != ship:
+        raise SystemExit("FAIL tests/shaped.txt is not about the fonts that ship")
+    return out, fonts
+
+
+# ---- running
+
+def stage(tree, fonts):
+    shutil.rmtree(WORK, ignore_errors=True)
+    for program in PROGRAMS:
+        home = WORK / program
+        (home / "fonts").mkdir(parents=True)
+        shutil.copy(ROOT / "tests" / program / "main.lu", home / "main.lu")
+        (home / "glyph").symlink_to(tree)
+        for name, data in fonts.items():
+            if program == "read" or not name.startswith("fuzz"):
+                (home / "fonts" / f"{name}.ttf").write_bytes(data)
+
+
+def build(program):
+    got = subprocess.run([tool("wolf"), "build", "--release", "main.lu", "-o", "main.bin"], cwd=WORK / program, capture_output=True, text=True)
+    if got.returncode != 0:
+        print(errors(got.stdout + got.stderr))
+        raise SystemExit(f"FAIL tests/{program} does not build")
+
+
+def observe(engine, program, name, want):
+    """What it printed, and how it ended. The checked machine's record holds only the first 4,096 bytes and a digest of them all; when the
+    digest is that of `want`, that is what it printed."""
+    asks = f"{name}.asks"
+    if engine == "native":
+        args = ["./main.bin", asks]
+    elif engine == "lupin":
+        args = [tool("lupin"), "run", "main.lu", asks]
+    else:
+        args = [tool("wolf"), "conform-run", "main.lu", "--json", "--checked", *("--argv-hex=" + x.encode().hex() for x in ("main", asks))]
+    try:
+        got = subprocess.run(args, cwd=WORK / program, capture_output=True, timeout=SECONDS, env={**os.environ, "WOLF_STD": str(tool("wolf").parent / "std")})
+    except subprocess.TimeoutExpired:
+        return "", f"more than {SECONDS} s"
+    # Read as bytes, since a font's name may hold a carriage return, which text mode would change.
+    said, trouble = got.stdout.decode("utf-8", "replace"), got.stderr.decode("utf-8", "replace")
+    if engine != "checked":
+        return said, f"exit {got.returncode} {trouble[-300:].strip()}".strip()
+    lines = [x for x in said.split("\n") if x.startswith("{")]
+    if not lines:
+        return "", "no record: " + trouble[-600:]
+    record = json.loads(lines[-1])
+    whole = "\n".join(want) + "\n"
+    same = record.get("stdout_sha256") == hashlib.sha256(whole.encode()).hexdigest()
+    return whole if same else record.get("stdout_inline") or "", re.sub(r"(\w+)\((.*)\)", r"\1 \2", record["verdict"])
+
+
+def against_hand(lines, by_hand):
+    """Lines that differ from the answers worked out by hand; `lines` are the library's."""
+    bad = []
+    if isinstance(by_hand, list):
+        # Whole lines, recorded from another program: all of them, and of their kind no others.
+        ours = [x for x in lines if x.startswith(("kerned", "shape"))]
+        k = next((i for i, (x, y) in enumerate(zip(ours, by_hand)) if x != y), min(len(ours), len(by_hand)))
+        return [] if ours == by_hand else [f"recorded line {k + 1} of {len(by_hand)}: want {(by_hand + [''])[k][:120]!r}, got {(ours + [''])[k][:120]!r}"]
+    for ask, want in by_hand.items():
+        k = next((i for i, x in enumerate(lines) if x.startswith(ask + ": ")), None)
+        got = lines[k][len(ask) + 2:] if k is not None else "no answer"
+        if isinstance(want, tuple):
+            after = lines[k + 1] if k is not None and k + 1 < len(lines) else "no answer"
+            if not got.startswith("opens") or not (after == want[0] or want[0].endswith("too_much") and after.startswith(want[0] + " ")):
+                bad.append(f"{ask}: want {want[0]!r}, got {after[:80]!r}")
+        elif want.startswith("dropped"):
+            if not got.startswith("opens") or not got.endswith(" " + want):
+                bad.append(f"{ask}: want {want!r}, got {got[:120]!r}")
+        elif got != want:
+            bad.append(f"{ask}: want {want!r}, got {got[:120]!r}")
+    return bad
+
+
+def second_opinion(name, program, asks, fonts):
+    """The second reader's answers, kept for the next run under a digest of all they come from: never anything of the library."""
+    h = hashlib.sha256("\n".join([program, *asks]).encode())
+    for f in ("check-rows", "reader.py", "lines.py"):
+        h.update((ROOT / "tools" / f).read_bytes())
+    for x in sorted({y.split()[1] for y in asks if y.startswith(("font ", "cut ", "open "))} & set(fonts)):
+        h.update(x.encode() + hashlib.sha256(fonts[x]).digest())
+    kept = ROOT / ".work" / "answers" / f"{name}-{h.hexdigest()[:24]}.json"
+    if not kept.exists():
+        got = "\n".join((answers if program == "read" else line_answers)(asks, fonts)).split("\n")
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text(json.dumps(got))
+    return json.loads(kept.read_text())
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--engine", action="append", choices=("native", "checked", "lupin"))
+    p.add_argument("--tree", type=Path, default=ROOT)
+    p.add_argument("--row", action="append")
+    a = p.parse_args()
+    engines = a.engine or ["native", "checked", "lupin"]
+    table, fonts = rows()
+    listed = [x for x in (ROOT / "tests/rows.txt").read_text().split("\n") if x and x[0] != "#"]
+    failures = [f"row {x} is {'not listed' if x in table else 'listed and missing'} in tests/rows.txt" for x in sorted(set(table) ^ set(listed))]
+    stage(a.tree.resolve(), fonts)
+    if "native" in engines:
+        for program in PROGRAMS:
+            if any(v[0] == program and (not a.row or k in a.row) for k, v in table.items()):
+                build(program)
+    ran = 0
+    for name, (program, asks, small, by_hand) in table.items():
+        if a.row and name not in a.row:
+            continue
+        (WORK / program / f"{name}.asks").write_text("\n".join(asks) + "\n")
+        want = second_opinion(name, program, asks, fonts)
+        for engine in engines:
+            if engine != "native" and not small:
+                continue
+            out, end = observe(engine, program, name, want)
+            # Only a newline ends a line here: a font's name may hold other characters that split one.
+            lines = out.split("\n")[:-1]
+            wrong = []
+            if end.split("\n")[0] != "exit 0":
+                wrong.append(f"ended with {end}")
+            if lines != want:
+                k = next((i for i, (x, y) in enumerate(zip(lines, want)) if x != y), min(len(lines), len(want)))
+                near = next((x for x in reversed(want[:k + 1]) if x.startswith(("font", "cut"))), "")
+                got = lines[k][:160] if k < len(lines) else "nothing"
+                wanted = want[k][:160] if k < len(want) else "nothing"
+                wrong.append(f"line {k + 1} of {len(want)}, under {near[:40]!r}: got {got!r}, want {wanted!r}")
+            wrong += against_hand(lines, by_hand)
+            ran += 1
+            if wrong:
+                failures.append(f"{name} {engine}: {len(wrong)} wrong; " + " | ".join(wrong[:3]))
+            else:
+                print(f"PASS {name} {engine} lines={len(want)} by-hand={len(by_hand)}")
+    if ran == 0:
+        failures.append("nothing was run")
+    for f in failures:
+        print("FAIL", f)
+    print("RED" if failures else "GREEN", f"rows: {len(failures)} failures, {ran} runs, on {', '.join(engines)}")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
