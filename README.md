@@ -1,10 +1,11 @@
 # glyph
 
 The font library of aurora, a desktop for [PAX](https://github.com/wolffe-lang/pax), written in
-[wolf](https://github.com/wolffe-lang/wolf-lang). It reads scalable fonts, measures and lays out lines of text, and will draw them
+[wolf](https://github.com/wolffe-lang/wolf-lang). It reads scalable fonts, measures and lays out lines of text, and draws them
 with [pigment](https://github.com/wolffe-lang/pigment).
 
-**Status: early.** It reads TrueType outlines, characters, advances, kerning and the places of accents. It draws nothing yet.
+**Status: early.** It reads TrueType outlines, characters, advances, kerning and the places of accents, and draws lines of text and the
+cells of a terminal. It has no fallback fonts yet: a character that a font lacks is a box.
 
 ## What it promises
 
@@ -12,6 +13,8 @@ with [pigment](https://github.com/wolffe-lang/pigment).
   glyph is that glyph's trouble alone. [docs/READING.md](docs/READING.md) says what is checked and what each fault is called.
 - **Two readers.** The tests have a reader of their own, written from the same page and sharing no code. Both must give the same
   answer for sound fonts, for fonts cut at every byte, for forged ones and for thousands with random damage.
+- **Pictures are exact.** [docs/PICTURES.md](docs/PICTURES.md) says how a glyph becomes pixels, to the last bit. The pictures in
+  `tests/pictures` were made by a second drawer, never by glyph, and somebody looked at each.
 - **Tests first.** Every row was committed failing before the code that turns it green, and planted faults show that rows can fail.
 
 The programs inside fonts that adjust their outlines are never run.
@@ -23,7 +26,9 @@ does, for a setting that glyph never touches; `tools/check-source` holds the cop
 
 ```sh
 python3 -I tools/fetch-toolchain     # the pinned wolf and lupin, into .wolf-bin/
+python3 -I tools/fetch-pigment       # the pinned library that draws, into .deps/
 python3 -I tools/check-source        # licences, fonts, copied files, formatting, no raw memory
+python3 -I tools/make-pictures --check   # the stored pictures are what the second drawer draws
 python3 -I tools/check-rows          # every row, on all three engines
 python3 -I tools/check-plants        # each planted fault turns its own rows red
 python3 -I tools/bench --check       # how long the calls take; names in any script stay near plain ones
