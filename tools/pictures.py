@@ -8,6 +8,8 @@ from lines import SHOWN, SILENT, Face, clusters
 from reader import Fault, half
 
 LARGEST, SIDE, TONE, ROOM = 4194304, 32768, 100, 2097152
+# Pictures of more pixels than this are filled where they are seen, each time.
+WHOLE = 4096
 
 
 def near255(x):
@@ -16,10 +18,16 @@ def near255(x):
 
 
 class Mask:
-    """Coverage of a rectangle whose corner is at `left`, `top` in whole pixels."""
+    """Coverage of a rectangle whose corner is at `left`, `top` in whole pixels: its rows, or the contours to fill when some of it is seen."""
 
-    def __init__(self, left, top, rows, size=(0, 0)):
-        self.left, self.top, self.rows, self.size = left, top, rows, size
+    def __init__(self, left, top, rows, size=(0, 0), contours=None):
+        self.left, self.top, self.rows, self.size, self.contours = left, top, rows, size, contours
+
+    def seen(self, left, top, right, bottom):
+        """The rows of a part of it, counted from its corner."""
+        if self.contours is None:
+            return [row[left:right] for row in self.rows[top:bottom]]
+        return fill(self.contours, (self.left + left, self.top + top, self.left + right, self.top + bottom))
 
 
 class Shelf:
@@ -112,6 +120,13 @@ def fill(contours, box):
     return out
 
 
+def filled(contours, box):
+    size = box[2] - box[0], box[3] - box[1]
+    if size[0] * size[1] > WHOLE:
+        return Mask(box[0], box[1], None, size, contours)
+    return Mask(box[0], box[1], fill(contours, box), size)
+
+
 class Pictures:
     """The pictures of one face."""
 
@@ -166,7 +181,7 @@ class Pictures:
         w, h = box[2] - box[0], box[3] - box[1]
         if w > SIDE or h > SIDE or w * h > LARGEST:
             return None
-        return Mask(box[0], box[1], fill(rings, box), (w, h))
+        return filled(rings, box)
 
     def stretched(self, g, across):
         if ("cell", g, across) not in self.kept:
@@ -177,7 +192,11 @@ class Pictures:
         return across > SIDE or self.high > SIDE or across * self.high > LARGEST
 
     def shade(self, k, across):
-        return None if self.too_large(across) else Mask(0, 0, [[(64, 128, 191)[k]] * across] * self.high, (across, self.high))
+        if self.too_large(across):
+            return None
+        made = Mask(0, 0, None, (across, self.high))
+        made.seen = lambda left, top, right, bottom: [[(64, 128, 191)[k]] * (right - left)] * (bottom - top)
+        return made
 
     def stretch(self, g, across):
         try:
@@ -190,7 +209,7 @@ class Pictures:
         rings = [[(half(128 * x * across, a), half(128 * (2 * up - y) * self.high, up - down), on) for x, y, on in c] for c in rings]
         if self.too_large(across) or any(abs(v) > 256 * SIDE for c in rings for p in c for v in p[:2]):
             return None
-        return Mask(0, 0, fill(rings, (0, 0, across, self.high)), (across, self.high))
+        return filled(rings, (0, 0, across, self.high))
 
     def frame(self):
         """How high the frame of a missing glyph is, and how thick."""
@@ -227,17 +246,23 @@ class Canvas:
         if mask is None:
             return
         self.touch(x + mask.left, y + mask.top, *mask.size)
-        for j, row in enumerate(mask.rows):
-            for i, c in enumerate(row):
+        x += mask.left
+        y += mask.top
+        left, top = max(0, self.clip[0] - x), max(0, self.clip[1] - y)
+        right, bottom = min(mask.size[0], self.clip[2] - x), min(mask.size[1], self.clip[3] - y)
+        if left >= right or top >= bottom:
+            return
+        for j, row in enumerate(mask.seen(left, top, right, bottom), top):
+            for i, c in enumerate(row, left):
                 if light:
                     c += half(TONE * c * (255 - c), 65280)
                 if c:
-                    self.blend(x + mask.left + i, y + mask.top + j, ink, c)
+                    self.blend(x + i, y + j, ink, c)
 
     def frame(self, left, base, right, tall, thick, ink):
         self.touch(left, base - tall, right - left, tall)
-        for y in range(base - tall, base):
-            for x in range(left, right):
+        for y in range(max(base - tall, self.clip[1]), min(base, self.clip[3])):
+            for x in range(max(left, self.clip[0]), min(right, self.clip[2])):
                 if min(x - left, right - 1 - x, y - (base - tall), base - 1 - y) < thick:
                     self.blend(x, y, ink, 255)
 
