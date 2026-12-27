@@ -2,9 +2,9 @@
 
 use glyph.limits
 
-// Points, whether each is on the curve, and the last point of each contour. If `why` is not empty the glyph is broken, at
-// that place in `glyf`, and the lists mean nothing.
-struct Outline {
+/// Points, whether each is on the curve, and the last point of each contour. If `why` is not empty the glyph is broken, at
+/// that place in `glyf`, and the lists mean nothing.
+pub(pkg) struct Outline {
     pub(pkg) x: List[int],
     pub(pkg) y: List[int],
     pub(pkg) on: List[bool],
@@ -224,8 +224,16 @@ fn settle(mut o: Outline, m: Making) {
         dy = half(dy * root(m.c * m.c + m.d * m.d), 16384)
     }
     for i in m.first..n {
-        o.x[i] = o.x[i] + dx
-        o.y[i] = o.y[i] + dy
+        let x = o.x[i] + dx
+        let y = o.y[i] + dy
+        o.x[i] = x
+        o.y[i] = y
+        if x > limits.FARTHEST ||
+            x < -limits.FARTHEST ||
+            y > limits.FARTHEST ||
+            y < -limits.FARTHEST {
+            broken(mut o, "bad_glyph", m.where)
+        }
     }
 }
 

@@ -9,3 +9,23 @@ pub(pkg) const GLYPH_PARTS: int = 4096
 /// The most work one table for placing glyphs may ask for: entries looked at and made. A small file can point at the same
 /// bytes many times. The largest table of the fonts here asks for under a twentieth of it.
 pub(pkg) const TABLE_WORK: int = 4194304
+
+/// How far from 0 a point may lie, in units, once a part is scaled and moved. A font's own numbers go to 32,768; parts of parts could
+/// double a point until no number holds it.
+pub(pkg) const FARTHEST: int = 8388608
+
+/// The most pixels in the picture of one glyph. One letter in one window must not take a gigabyte. It goes when large glyphs are drawn in
+/// slices.
+pub(pkg) const GLYPH_PIXELS: int = 4194304
+
+/// The longest side of a picture, which is that of pigment's largest mask.
+pub(pkg) const GLYPH_SIDE: int = 32768
+
+/// Below this size, in 1/64 pixel for each em, the heights of small letters and of capitals go to whole pixels. 0 is never.
+pub(pkg) const FIT_BELOW: int = 2048
+
+/// How much light text on dark is strengthened: 0 is not at all, about 200 is as light would mix.
+pub(pkg) const TONE: int = 100
+
+/// How many bytes of pictures a book keeps if it is not told otherwise: enough for four faces of 200 letters at twice the usual size.
+pub(pkg) const ROOM: int = 2097152
