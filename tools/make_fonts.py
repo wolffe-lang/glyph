@@ -336,6 +336,12 @@ def sound():
     }
 
 
+def counted():
+    """Digits of which two are accents, by what the font says of them. One of those has a place on the A."""
+    of = (2, 5, 18, 7, 8, 9, 13, 14, 19, 3)
+    return file(tables(cmap=cmap((3, 1, map4(LETTERS | {0x30 + i: g for i, g in enumerate(of)})))))
+
+
 def large():
     """A square of 32,767 units at A; the same with an advance of 1 at U+2500, so that a cell stretches it 32,767 times; half a cell at U+2501
     and U+2592; and a line of 32,767 by 1 at the hyphen."""

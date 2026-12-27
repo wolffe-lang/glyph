@@ -31,6 +31,7 @@ line.JetBrainsMono-BoldItalic
 line.JetBrainsMono-Italic
 line.JetBrainsMono-Regular
 even.small
+even.accents
 even.Inter-Regular
 even.Inter-SemiBold
 even.JetBrainsMono-Bold

@@ -347,6 +347,9 @@ def rows():
         out[f"even.{name}"] = ("lines", [x for size in (704, 832, 64 * reader.Font(fonts[name]).em)
                                         for x in (f"font {name} {size} even", *ask(("text", "shape"), NUMBERS), *ask(("lines", "shorten"), NUMBERS[:2]))], False, {})
     out["even.small"] = ("lines", ["font digits 832 even", *ask(("text", "shape", "lines", "shorten"), NUMBERS[:6]), "font digits 832", *ask(("text", "shape"), NUMBERS[:6])], True, {})
+    # An even digit stands in its room, whatever the font says it is.
+    fonts["counted"] = make_fonts.counted()
+    out["even.accents"] = ("lines", [x for e in (" even", "") for x in (f"font counted 832{e}", *ask(("text", "shape", "width"), ["1", "A1", "A12 1A", "1A\u0301 2\u0301"]))], True, {})
     # At one unit a pixel, so that nothing is hidden by rounding.
     texts = ask(["width"], mixed_texts(400))
     out["width"] = ("lines", [x for n in ("plain", "far", "bare", "digits", *sorted(ship)) for e in ("", " even") for x in (f"font {n} {64 * reader.Font(fonts[n]).em}{e}", *texts)], False, {})
