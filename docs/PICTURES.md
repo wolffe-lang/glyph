@@ -53,5 +53,5 @@ A picture is made once for each face, glyph, quarter (or cell, if stretched) and
 picture is added, those used longest ago go until it fits. One that is larger than the whole room is drawn and not kept. So the room changes how long drawing takes, never what is drawn. A glyph that cannot be drawn is remembered as such and counted once
 for each way.
 
-**Draw where no `region` is open that ends before the book does.** Pictures are memory of the C library, taken by pigment. wolf's checked machine and its interpreter count such memory as the open region's and refuse every use after the region is gone. Lines whose pictures
-are all kept already, or none of whose pictures are kept, may be drawn anywhere.
+**A caller may draw inside a `region` that ends before the book does.** Pictures are memory from C's allocator, taken by pigment, and no region owns that; what glyph notes of them stands in lists of the book. The checked machine of wolf 0.2.48 and lupin 0.1.64 count such memory as
+the open region's all the same and report every later use ([wolf-lang#1576](https://github.com/wolffe-lang/wolf-lang/issues/1576)). Until that is fixed, the rows that run on them make no picture inside a region that they use after it; the row `draw.steady`, on the release build, does.

@@ -270,7 +270,8 @@ fn put_line(
 ) {
     let light = if is_light(ink) then 1 else 0
     let c = copy k.faces[face]
-    // Pictures are made outside of the scratch memory: they stay, and what the C library gives counts as the region's that is open.
+    // Pictures are made outside of the scratch memory. They are C's and no region owns them, but the checked machine of wolf 0.2.48 counts them
+    // as the open region's (wolf-lang#1576).
     (mut k.shelf.line).clear()
     (mut k.shelf.line_x).clear()
     (mut k.shelf.line_y).clear()
@@ -322,9 +323,6 @@ fn seen(t: Touched) -> pigment.Rect {
 
 /// Draw a line of text over what is there. It begins at x, and its baseline is the upper edge of the row `base`. Answers the part that may have
 /// changed, counted as x and base are; it can reach past the line, as an accent on a capital does, and past the area.
-///
-/// Call it, and `draw_cell`, where no `region` is open that ends before the book does: pictures made here are kept, and memory of the C library
-/// that is taken while a region is open ends with it.
 pub fn draw(
     mut dst: pigment.Bitmap,
     a: pigment.Area,
