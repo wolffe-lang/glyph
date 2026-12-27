@@ -64,4 +64,5 @@ The bytes of a glyph are those between its two places in `loca`; no bytes means 
   Without flag 0x0002 the numbers name two points, of what is there already and of the part, that must fall together; one that does not exist is `bad_glyph` at the first of the two numbers.
 - A part that is not a glyph, or that is already being made further up, is `bad_glyph` at its number.
 - More than 65,535 points or 4,096 parts in one glyph is `too_much`, at the count of contours' end or at the part's number.
-- After moving, a coordinate may leave the range; it is not checked again.
+- After a part is scaled and moved its points may leave that range, but not go beyond 8,388,608 either way: that is `bad_glyph` at the first of the part's two numbers. Parts of parts could otherwise double
+  a point until no number holds it.

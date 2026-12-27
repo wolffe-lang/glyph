@@ -493,6 +493,8 @@ class Font:
                 for k in range(first, len(points)):
                     x, y, on = points[k]
                     points[k] = (x + one, y + two, on)
+                if any(abs(v) > 8388608 for p_ in points[first:] for v in p_[:2]):
+                    raise Fault("bad_glyph", "glyf", where)
                 if not flag & 0x20:
                     return
 

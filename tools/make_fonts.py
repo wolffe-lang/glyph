@@ -418,6 +418,13 @@ def forged():
     put("glyph-doubles", file(tables(loca=loca, glyf=glyf, maxp=u32(0x00010000) + u16(len(deep)), hhea=hhea(1), hmtx=u16(500) + bytes(2 * len(deep)), GPOS=None, GDEF=None)),
         "outline 1 fault too_much")   # the place is left to the readers
 
+    # Fifty glyphs, each the next one at nearly twice its size. From the inside out the seventeenth is the first to pass 8,388,608. A glyph of one scaled
+    # part has 20 bytes, and its two numbers stand 14 in.
+    grown = [(500, GLYPHS[0][1])] + [(500, parts(part(i + 2, 0, 0, scale=(32767 / 16384,)))) for i in range(50)] + [(500, box)]
+    loca, glyf = outlines(grown)
+    put("glyph-grows", file(tables(loca=loca, glyf=glyf, maxp=u32(0x00010000) + u16(len(grown)), hhea=hhea(1), hmtx=u16(500) + bytes(2 * len(grown)), GPOS=None, GDEF=None)),
+        f"outline 1 fault bad_glyph {len(GLYPHS[0][1]) + 20 * (50 - 17) + 14}")
+
     # Tables that may be broken: the font opens without them.
     def lost(name_, table, data):
         put("lost-" + name_, file(tables(**{table.replace("OS/2", "os2"): data})), f"dropped {table}")
