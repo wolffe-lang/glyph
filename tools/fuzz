@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""The long version of the row `fuzz`: many damaged fonts, and lines of text laid out in those that still open.
+
+    python3 -I tools/fuzz --made N --shipped M [--seed S] [--jobs J] [--found DIR]
+
+N fonts are damaged copies of the small ones tools/make_fonts.py makes, M of the ones in fonts/. For each the library and the second reader
+must give the same answers: what it holds or its fault, its characters, outlines, kerning and marks, and how texts are measured, broken and
+shortened. The library runs in batches, each a process of its own with at most 1 GiB of address space (where the system enforces that) and 120
+seconds. A font that is answered differently, or that ends the program, is written to DIR with both answers.
+"""
+import argparse
+import importlib.machinery
+import importlib.util
+import multiprocessing
+import os
+import resource
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WORK = ROOT / ".work" / "fuzz"
+BATCH = {"made": 1000, "shipped": 10}
+TEXTS = ["AVA o-c A\u0301v \u2026 VA.", "To Wave (copy).pdf", "\u0413\u0422 x\u0301\u0301 \u4e2d"]
+ROOM = 1 << 30
+
+
+def rows():
+    loader = importlib.machinery.SourceFileLoader("check_rows", str(ROOT / "tools/check-rows"))
+    spec = importlib.util.spec_from_loader("check_rows", loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+R = rows()
+
+
+def bounded():
+    if sys.platform != "darwin":
+        resource.setrlimit(resource.RLIMIT_AS, (ROOM, ROOM))
+
+
+def questions(fonts, kind):
+    """For the two programs. Only some glyphs of a font are asked about, spread over all it has."""
+    read, lines, opened = [], [], 0
+    for name, data in fonts.items():
+        read.append(f"font {name}")
+        try:
+            f = R.reader.Font(data)
+        except R.reader.Fault:
+            continue
+        opened += 1
+        last = f.glyphs - 1
+        read += ["map 0 1023", f"advance 0 {min(last, 40)}", "map 8190 8240"]
+        spots = [(0, min(last, 40))] if kind == "made" else [(g, min(g + 3, last)) for g in range(0, last + 1, 97)]
+        read += [f"{w} {a} {b}" for a, b in spots for w in ("outline", "pairs", "spots", "unseen")]
+        lines += [f"font {name} 832", *(f"{w} {R.spelled(t)}" for t in TEXTS for w in ("width", "shape")),
+                  *(f"{w} {R.spelled(TEXTS[0])}" for w in ("text", "lines", "shorten")), f"font {name} 64000 even",
+                  *(f"width {R.spelled(t)}" for t in TEXTS)]
+    return read, lines, opened
+
+
+def run(home, program, asks):
+    (home / "asks").write_text("\n".join(asks) + "\n")
+    try:
+        got = subprocess.run([WORK / program / "main.bin", "asks"], cwd=home, capture_output=True, timeout=120, preexec_fn=bounded)
+    except subprocess.TimeoutExpired:
+        return [], "more than 120 s"
+    end = "" if got.returncode == 0 else f"exit {got.returncode} {got.stderr.decode('utf-8', 'replace')[-300:]}"
+    return got.stdout.decode("utf-8", "replace").split("\n")[:-1], end
+
+
+def batch(job):
+    kind, number, count, seed, found = job
+    good = R.make_fonts.sound() if kind == "made" else {f.stem: f.read_bytes() for f in sorted((ROOT / "fonts").glob("*/*.ttf"))}
+    fonts = R.spoiled(good, count, seed=f"{seed}-{kind}-{number}", aim=True)
+    home = WORK / f"{kind}-{number}"
+    (home / "fonts").mkdir(parents=True)
+    for name, data in fonts.items():
+        (home / "fonts" / f"{name}.ttf").write_bytes(data)
+    read, lines, opened = questions(fonts, kind)
+    bad = []
+    for program, asks, second in (("read", read, R.answers), ("lines", lines, R.line_answers)):
+        want = "\n".join(second(asks, fonts)).split("\n")
+        got, end = run(home, program, asks)
+        if got == want and not end:
+            continue
+        k = next((i for i, (x, y) in enumerate(zip(got, want)) if x != y), min(len(got), len(want)))
+        name = next((x.split()[1].rstrip(":") for x in reversed(want[:k + 1]) if x.startswith("font fuzz-")), "fuzz-0")
+        mine, theirs = got[k][:200] if k < len(got) else "nothing", want[k][:200] if k < len(want) else "nothing"
+        bad.append(f"{kind} batch {number} {program} {name}: got {mine!r}, want {theirs!r} {end}")
+        if found:
+            found.mkdir(parents=True, exist_ok=True)
+            (found / f"{kind}-{number}-{name}.ttf").write_bytes(fonts[name])
+    shutil.rmtree(home)
+    return kind, count, opened, len(read) + len(lines), bad
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--made", type=int, default=2000)
+    p.add_argument("--shipped", type=int, default=20)
+    p.add_argument("--seed", default="1")
+    p.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2))
+    p.add_argument("--found", type=Path)
+    p.add_argument("--tree", type=Path, default=ROOT)
+    a = p.parse_args()
+    shutil.rmtree(WORK, ignore_errors=True)
+    for program in R.PROGRAMS:
+        home = WORK / program
+        home.mkdir(parents=True)
+        shutil.copy(ROOT / "tests" / program / "main.lu", home)
+        (home / "glyph").symlink_to(a.tree.resolve())
+        got = subprocess.run([R.tool("wolf"), "build", "--release", "main.lu", "-o", "main.bin"], cwd=home, capture_output=True, text=True)
+        if got.returncode != 0:
+            print(got.stdout + got.stderr)
+            return 1
+    jobs = [(kind, n, min(BATCH[kind], total - n * BATCH[kind]), a.seed, a.found.resolve() if a.found else None)
+            for kind, total in (("made", a.made), ("shipped", a.shipped)) for n in range(-(-total // BATCH[kind]))]
+    done, opened, asked, bad, start, told = {"made": 0, "shipped": 0}, 0, 0, [], time.monotonic(), 0
+    with multiprocessing.get_context("spawn" if sys.platform == "darwin" else "fork").Pool(a.jobs) as pool:
+        for kind, count, some, questions_, wrong in pool.imap_unordered(batch, jobs):
+            done[kind] += count
+            opened += some
+            asked += questions_
+            bad += wrong
+            for x in wrong:
+                print("FAIL", x, flush=True)
+            if time.monotonic() - told > 60:
+                told = time.monotonic()
+                print(f"NOTE {done['made']} made and {done['shipped']} shipped after {told - start:.0f} s", flush=True)
+    whole = done == {"made": a.made, "shipped": a.shipped} and opened > sum(done.values()) // 10
+    print("GREEN" if whole and not bad else "RED", f"fuzz: {done['made']} made and {done['shipped']} shipped fonts damaged, {opened} still open, {asked} questions, {len(bad)} answered differently")
+    return 0 if whole and not bad else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

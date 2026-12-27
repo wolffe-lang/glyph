@@ -26,7 +26,8 @@ python3 -I tools/fetch-toolchain     # the pinned wolf and lupin, into .wolf-bin
 python3 -I tools/check-source        # licences, fonts, copied files, formatting, no raw memory
 python3 -I tools/check-rows          # every row, on all three engines
 python3 -I tools/check-plants        # each planted fault turns its own rows red
-python3 -I tools/bench               # how long the calls take, for a look and not as a gate
+python3 -I tools/bench --check       # how long the calls take; names in any script stay near plain ones
+python3 -I tools/fuzz --made 200000 --shipped 4000     # the long run of damaged fonts, about half an hour
 ```
 
 Python 3.11 or later. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules, among them which sources may be read.
