@@ -155,7 +155,7 @@ fn joined(f: sfnt.Font, head: Pen, sign: List[int], tail: Tail) -> int {
 /// The text itself if it fits in `width` pixels; else as much of it as does, with an ellipsis at the END or in the MIDDLE. Nothing
 /// if not even that fits.
 pub fn shorten(k: Book, face: int, s: str, width: int, where: int) -> str {
-    if fits(k.fonts[k.faces[face].font], k.faces[face].size, units_of(k.fonts[k.faces[face].font], k.faces[face].even, s), width) then return s
+    if fits(k.fonts[k.faces[face].font], k.faces[face].size, units_of(k.fonts[k.faces[face].font], k.quick[k.faces[face].font], k.faces[face].even, s), width) then return s
     // The bytes that stay: up to `head`, and from `tail` on. Below 0 nothing does.
     var head: int = -1
     var tail: int = s.len

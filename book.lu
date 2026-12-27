@@ -50,14 +50,26 @@ struct Face {
     even: int,
 }
 
-// What a font says of the characters below 128 when one follows the other, all in one place: most text is made of them, and a list of
-// 100,000 names is measured at once. `apart` has the advances, and the kerning of a pair at its first times 128 plus its second.
+// What a font says, laid out so that measuring a text looks things up and searches for nothing. A list of 100,000 names is measured at once.
 struct Quick {
-    // Whether it can be used: not if one of these characters is a mark or is passed over by a lookup.
-    fits: bool,
+    // The glyph of each character below DIRECT, or -1 for one that takes no room.
+    glyph: List[int],
+    // For each 256 characters, whether any of them may be other than missing.
+    some: List[bool],
+    // For each glyph, whether it is no mark and every kerning lookup sees it.
+    plain: List[bool],
+    // For each glyph a bit for every kerning rule that can say something of a pair it begins, and of one it ends. With more rules than
+    // bits, all are set.
+    begins: List[int],
+    ends: List[int],
+    // The advances of the characters below 128 and, at a pair's first times 128 plus its second, their kerning. Empty if one of them
+    // is not plain.
     advance: List[int],
     apart: List[int],
 }
+
+// Greek, Cyrillic, Vietnamese and punctuation are below it.
+const DIRECT: int = 0x2100
 
 /// The fonts and sizes of a program.
 pub struct Book {

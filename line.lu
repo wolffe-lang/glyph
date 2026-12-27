@@ -93,35 +93,54 @@ fn write(f: sfnt.Font, mut p: Pen, cp: int) {
 }
 
 fn quick_of(f: sfnt.Font) -> Quick {
-    var q = Quick { fits: true, advance: List[int](), apart: List[int]() }
-    region work {
-        var glyphs = List[int]()
-        for cp in 0..128 {
-            let g = glyph_of(f, cp)
-            (mut glyphs).push(g)
-            (mut q.advance).push(f.advance[g])
-            if sfnt.is_mark(f, g) { q.fits = false }
-            for l in f.kern {
-                if sfnt.unseen(f, l, g) { q.fits = false }
-            }
+    var q = Quick {
+        glyph: List[int](),
+        some: List[bool](),
+        plain: List[bool](),
+        begins: List[int](),
+        ends: List[int](),
+        advance: List[int](),
+        apart: List[int](),
+    }
+    for cp in 0..DIRECT { (mut q.glyph).push(if is_silent(cp) then -1 else glyph_of(f, cp)) }
+    // Silent characters above DIRECT count as there, so that they are looked at.
+    for block in 0..0x1100 { (mut q.some).push(block == 0xfe || block == 0xe01) }
+    sfnt.blocks(f, mut q.some)
+    for g in 0..f.glyphs {
+        var plain = !sfnt.is_mark(f, g)
+        for l in f.kern {
+            if sfnt.unseen(f, l, g) { plain = false }
         }
-        if q.fits {
-            for a in glyphs {
-                for b in glyphs {
-                    var sum: int = 0
-                    for l in f.kern { sum += sfnt.kern(l, a, b) }
-                    (mut q.apart).push(sum)
-                }
-            }
+        (mut q.plain).push(plain)
+        (mut q.begins).push(0)
+        (mut q.ends).push(0)
+    }
+    sfnt.concerned(f, mut q.begins, mut q.ends)
+    var all = true
+    for cp in 0..128 {
+        if !q.plain[q.glyph[cp]] { all = false }
+    }
+    if all {
+        for a in 0..128 {
+            (mut q.advance).push(f.advance[q.glyph[a]])
+            for b in 0..128 { (mut q.apart).push(pair(f, q, q.glyph[a], q.glyph[b])) }
         }
     }
     q
 }
 
+// What all kerning lookups together put between two plain glyphs.
+fn pair(f: sfnt.Font, q: Quick, a: int, b: int) -> int {
+    if q.begins[a] & q.ends[b] == 0 then return 0
+    var sum: int = 0
+    for l in f.kern { sum += sfnt.kern(l, a, b) }
+    sum
+}
+
 // How long a text is in units if every character of it is below 128, or -1 if not or if the shorter way cannot be used. A text may
 // be shorter than nothing where kerning is strong: that one goes the longer way too.
 fn quickly(q: Quick, even: int, s: str) -> int {
-    if !q.fits then return -1
+    if q.apart.len == 0 then return -1
     var units: int = 0
     var last: int = -1
     for b in s.bytes() {
@@ -138,15 +157,78 @@ fn quickly(q: Quick, even: int, s: str) -> int {
     units
 }
 
-/// How wide a text is, in whole pixels, rounded up.
-pub fn measure(k: Book, face: int, s: str) -> int {
-    let c = copy k.faces[face]
-    let units = quickly(k.quick[c.font], c.even, s)
-    if units >= 0 then return across(k.fonts[c.font], c.size, units)
-    across(k.fonts[c.font], c.size, units_of(k.fonts[c.font], c.even, s))
+// How long any text is, in units, without setting anything up for it; or -1 where that does not do: two glyphs that are not plain follow
+// each other, or the text is shorter than nothing.
+//
+// While plain glyphs come, all lookups saw the same one last. An accent is seen by some and not by others, so for the glyph after it each
+// lookup is asked what it saw.
+fn swiftly(f: sfnt.Font, q: Quick, even: int, s: str) -> int {
+    var units: int = 0
+    var last: int = -1
+    // The last glyph's character if the table knows it, else 128, and the glyph since then that is not plain, or -1.
+    var known: int = 128
+    var accent: int = -1
+    var cp: int = 0
+    var more: int = 0
+    for b in s.bytes() {
+        // The text is valid UTF-8, as every `str` is.
+        let c = b as int
+        if c < 128 {
+            cp = c
+        } else if c >= 192 {
+            more = if c < 224 then 1 else if c < 240 then 2 else 3
+            cp = c & 63 >> more
+            continue
+        } else {
+            cp = cp * 64 + (c & 63)
+            more -= 1
+            if more > 0 { continue }
+        }
+        if even >= 0 && is_digit(cp) {
+            units += even
+            last = -1
+            known = 128
+            accent = -1
+            continue
+        }
+        var g: int = 0
+        if cp < DIRECT {
+            g = q.glyph[cp]
+        } else if q.some[cp >> 8] {
+            g = if is_silent(cp) then -1 else glyph_of(f, cp)
+        }
+        if g < 0 { continue }
+        if !q.plain[g] {
+            if accent >= 0 then return -1
+            for i in 0..f.kern.len {
+                if last >= 0 && !sfnt.unseen(f, f.kern[i], g) {
+                    units += sfnt.kern(f.kern[i], last, g)
+                }
+            }
+            if !sfnt.is_mark(f, g) { units += f.advance[g] }
+            accent = g
+            continue
+        }
+        if accent >= 0 {
+            for i in 0..f.kern.len {
+                let seen = if sfnt.unseen(f, f.kern[i], accent) then last else accent
+                if seen >= 0 { units += sfnt.kern(f.kern[i], seen, g) }
+            }
+            accent = -1
+        } else if known < 128 && cp < 128 && q.apart.len > 0 {
+            units += q.apart[known * 128 + cp]
+        } else if last >= 0 {
+            units += pair(f, q, last, g)
+        }
+        units += f.advance[g]
+        last = g
+        known = if cp < 128 then cp else 128
+    }
+    units
 }
 
-fn units_of(f: sfnt.Font, even: int, s: str) -> int {
+// How long any text is, in units, the plain way.
+fn slowly(f: sfnt.Font, even: int, s: str) -> int {
     var units: int = 0
     region work {
         var p = pen(f, even)
@@ -154,6 +236,18 @@ fn units_of(f: sfnt.Font, even: int, s: str) -> int {
         units = p.units
     }
     units
+}
+
+fn units_of(f: sfnt.Font, q: Quick, even: int, s: str) -> int {
+    var units = quickly(q, even, s)
+    if units < 0 { units = swiftly(f, q, even, s) }
+    if units < 0 then slowly(f, even, s) else units
+}
+
+/// How wide a text is, in whole pixels, rounded up.
+pub fn measure(k: Book, face: int, s: str) -> int {
+    let c = copy k.faces[face]
+    across(k.fonts[c.font], c.size, units_of(k.fonts[c.font], k.quick[c.font], c.even, s))
 }
 
 // A text as characters, and where its clusters begin: in `cps`, and in its bytes. Both lists end with the text's end.

@@ -443,3 +443,12 @@ pub(pkg) fn glyph(f: Font, cp: int) -> int {
     if f.short { g = g % 65536 }
     if g < f.glyphs then g else 0
 }
+
+/// Say for each 256 characters whether the font has any of them. The list has an entry for all of Unicode.
+pub(pkg) fn blocks(f: Font, mut some: List[bool]) {
+    for i in 0..f.to.len {
+        for block in f.from[i] >> 8..(f.to[i] >> 8) + 1 {
+            if block < some.len { some[block] = true }
+        }
+    }
+}

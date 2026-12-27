@@ -365,6 +365,36 @@ pub(pkg) fn kern(l: Lookup, a: int, b: int) -> int {
     0
 }
 
+/// Mark, for each glyph, the kerning rules that can say something of a pair it begins and of one it ends: a bit for each, in the order they
+/// stand, or all bits if there are more than 60. Both lists hold a 0 for each glyph.
+pub(pkg) fn concerned(f: Font, mut begins: List[int], mut ends: List[int]) {
+    var n: int = 0
+    for l in f.kern { n += l.rules.len }
+    if n > 60 {
+        for g in 0..f.glyphs {
+            begins[g] = 1
+            ends[g] = 1
+        }
+        return
+    }
+    var bit: int = 1
+    for l in f.kern {
+        for r in l.rules {
+            for g in 0..f.glyphs {
+                if r.cover[g] >= 0 { begins[g] = begins[g] | bit }
+                // A rule by class answers for every second glyph, if only with 0, and then the rules after it are not asked.
+                if r.kind == CLASSED { ends[g] = ends[g] | bit }
+            }
+            if r.kind == LISTED {
+                for g in r.cells {
+                    if g < f.glyphs { ends[g] = ends[g] | bit }
+                }
+            }
+            bit = bit * 2
+        }
+    }
+}
+
 /// Whether a glyph is a mark, which stands on the letter before it.
 pub(pkg) fn is_mark(f: Font, g: int) -> bool {
     f.sort.len > 0 && f.sort[g] == 3
