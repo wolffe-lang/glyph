@@ -1,0 +1,330 @@
+//! Drawing lines and cells into a bitmap. Nothing here can fail: what cannot be drawn is a box, and what lies outside is cut.
+
+use glyph.sfnt
+use pigment
+
+/// The size of a terminal's cells, in pixels, and how far down the baseline is.
+pub struct Cells {
+    pub wide: int,
+    pub high: int,
+    pub base: int,
+}
+
+/// What the pictures of a book take: how many are kept and their bytes, how many were made and dropped in all, and how many glyphs of
+/// its fonts are broken or too large and are drawn as boxes.
+pub struct Stats {
+    pub kept: int,
+    pub bytes: int,
+    pub made: int,
+    pub dropped: int,
+    pub bad: int,
+}
+
+/// How a book's pictures are doing.
+pub fn stats(k: Book) -> Stats {
+    Stats {
+        kept: k.shelf.kept,
+        bytes: k.shelf.used,
+        made: k.shelf.made,
+        dropped: k.shelf.dropped,
+        bad: k.shelf.bad,
+    }
+}
+
+/// Keep at most this many bytes of pictures. With too few some are made again, and look the same.
+pub fn set_room(mut k: Book, bytes: int) {
+    k.shelf.room = if bytes < 0 then 0 else bytes
+    make_room(mut k.shelf, 0)
+}
+
+/// The cells of a face, which is best one whose letters are all as wide.
+pub fn cells(k: Book, face: int) -> Cells {
+    let c = copy k.faces[face]
+    let zero = glyph_of(k.fonts[c.font], 48)
+    let wide = place(k.fonts[c.font], c.size, k.fonts[c.font].advance[zero])
+    Cells { wide: if wide < 1 then 1 else wide, high: line_height(k, face), base: ascent(k, face) }
+}
+
+// The part of a bitmap that may have changed; nothing yet if `right` is not above `left`.
+struct Touched {
+    left: int,
+    top: int,
+    right: int,
+    bottom: int,
+}
+
+fn touch(mut t: Touched, x: int, y: int, wide: int, high: int) {
+    if wide <= 0 || high <= 0 then return
+    if t.right <= t.left {
+        t.left = x
+        t.top = y
+        t.right = x + wide
+        t.bottom = y + high
+        return
+    }
+    if x < t.left { t.left = x }
+    if y < t.top { t.top = y }
+    if x + wide > t.right { t.right = x + wide }
+    if y + high > t.bottom { t.bottom = y + high }
+}
+
+// Whether an ink is light, so that it looks thin on dark. Its channels are multiplied by its alpha.
+fn is_light(ink: pigment.Color) -> bool {
+    let w = pigment.word_of(ink)
+    255 * (54 * (w >> 16 & 255) + 183 * (w >> 8 & 255) + 19 * (w & 255)) >= 32768 * (w >> 24)
+}
+
+// Put a glyph on the bitmap, made in one way, with its beginning at x, y. False if it has no picture.
+fn put_glyph(
+    mut dst: pigment.Bitmap,
+    a: pigment.Area,
+    x: int,
+    y: int,
+    mut k: Book,
+    face: int,
+    g: int,
+    way: int,
+    ink: pigment.Color,
+    mut t: Touched,
+) -> bool {
+    let c = copy k.faces[face]
+    let spot = place_of(mut k.shelf, face, k.fonts[c.font].glyphs, g, way)
+    var i = k.shelf.places[spot]
+    if i == MISSING then return false
+    if i >= 0 {
+        if k.shelf.newest != i {
+            unlink(mut k.shelf, i)
+            link(mut k.shelf, i)
+        }
+    } else {
+        let size = cells(k, face)
+        let p = picture(k.fonts[c.font], c.size, g, way, size, mut k.shelf.path) else |e| {
+            match e {
+                bad => {
+                    k.shelf.places[spot] = MISSING
+                    k.shelf.bad += 1
+                },
+                // Memory may come back, so this glyph is tried again.
+                no_memory => {},
+            }
+            return false
+        }
+        k.shelf.made += 1
+        if cost(p) > k.shelf.room {
+            // Drawn, and not kept.
+            pigment.stamp(
+                mut dst,
+                a,
+                x + p.left,
+                y + p.top,
+                p.m,
+                pigment.rect(0, 0, p.wide, p.high),
+                ink,
+            )
+            touch(mut t, x + p.left, y + p.top, p.wide, p.high)
+            let m = copy p.m
+            pigment.end_mask(take m)
+            return true
+        }
+        i = keep_picture(mut k.shelf, spot, take p)
+    }
+    let left = x + k.shelf.pictures[i].left
+    let top = y + k.shelf.pictures[i].top
+    let wide = k.shelf.pictures[i].wide
+    let high = k.shelf.pictures[i].high
+    if wide > 0 {
+        pigment.stamp(
+            mut dst,
+            a,
+            left,
+            top,
+            k.shelf.pictures[i].m,
+            pigment.rect(0, 0, wide, high),
+            ink,
+        )
+        touch(mut t, left, top, wide, high)
+    }
+    true
+}
+
+// The box of a missing glyph, from `left` to `right`, standing on the baseline.
+fn put_box(
+    mut dst: pigment.Bitmap,
+    a: pigment.Area,
+    left: int,
+    base: int,
+    right: int,
+    f: sfnt.Font,
+    size: int,
+    ink: pigment.Color,
+    mut t: Touched,
+) {
+    let s = scale_of(f, size)
+    var high = if f.tall > 0 {
+        sfnt.half(fit(s, at(s, f.tall)), 256)
+    } else {
+        place(f, size, f.ascent)
+    }
+    if high < 1 { high = 1 }
+    var thick = sfnt.half(size, 832)
+    if thick < 1 { thick = 1 }
+    let wide = right - left
+    let top = base - high
+    touch(mut t, left, top, wide, high)
+    if wide <= 2 * thick || high <= 2 * thick {
+        pigment.tint(mut dst, a, pigment.rect(left, top, wide, high), ink)
+        return
+    }
+    let tall = high - 2 * thick
+    pigment.tint(mut dst, a, pigment.rect(left, top, wide, thick), ink)
+    pigment.tint(mut dst, a, pigment.rect(left, base - thick, wide, thick), ink)
+    pigment.tint(mut dst, a, pigment.rect(left, top + thick, thick, tall), ink)
+    pigment.tint(mut dst, a, pigment.rect(right - thick, top + thick, thick, tall), ink)
+}
+
+// The box of a missing glyph in a cell.
+fn put_cell_box(
+    mut dst: pigment.Bitmap,
+    a: pigment.Area,
+    x: int,
+    base: int,
+    wide: int,
+    f: sfnt.Font,
+    size: int,
+    ink: pigment.Color,
+    mut t: Touched,
+) {
+    let right = if wide > 2 then x + wide - 1 else x + 2
+    put_box(mut dst, a, x + 1, base, right, f, size, ink, mut t)
+}
+
+// Down to a whole number of fours.
+fn quarter_below(v: int) -> int {
+    if v % 4 < 0 then v / 4 - 1 else v / 4
+}
+
+// A line that begins `start` quarters of a pixel right of x. In a cell, `cell` pixels wide, a first glyph that is missing is all there is.
+fn put_line(
+    mut dst: pigment.Bitmap,
+    a: pigment.Area,
+    x: int,
+    base: int,
+    start: int,
+    cell: int,
+    mut k: Book,
+    face: int,
+    s: str,
+    ink: pigment.Color,
+    mut t: Touched,
+) {
+    let light = if is_light(ink) then 1 else 0
+    let c = copy k.faces[face]
+    // Pictures are made outside of the scratch memory: they stay, and what the C library gives counts as the region's that is open.
+    (mut k.shelf.line).clear()
+    (mut k.shelf.line_x).clear()
+    (mut k.shelf.line_y).clear()
+    region work {
+        for p in placed(k, face, s) {
+            (mut k.shelf.line).push(p.glyph)
+            (mut k.shelf.line_x).push(p.x)
+            (mut k.shelf.line_y).push(p.y)
+        }
+    }
+    let scale = scale_of(k.fonts[c.font], c.size)
+    for i in 0..k.shelf.line.len {
+        let g = k.shelf.line[i]
+        let here = k.shelf.line_x[i]
+        let quarters = start + sfnt.half(at(scale, here), 64)
+        let whole = quarter_below(quarters)
+        var drawn = false
+        if g > 0 {
+            let up = sfnt.half(at(scale, k.shelf.line_y[i]), 256)
+            let way = 2 * (quarters - 4 * whole) + light
+            drawn = put_glyph(mut dst, a, x + whole, base - up, mut k, face, g, way, ink, mut t)
+        }
+        if !drawn && i == 0 && cell > 0 {
+            put_cell_box(mut dst, a, x, base, cell, k.fonts[c.font], c.size, ink, mut t)
+            return
+        }
+        if !drawn {
+            let left = x + sfnt.half(at(scale, here) + 64 * start, 256) + 1
+            let end = at(scale, here + k.fonts[c.font].advance[g]) + 64 * start
+            var right = x + sfnt.half(end, 256) - 1
+            if right <= left { right = left + 1 }
+            put_box(mut dst, a, left, base, right, k.fonts[c.font], c.size, ink, mut t)
+        }
+    }
+}
+
+fn seen(t: Touched) -> pigment.Rect {
+    if t.right <= t.left {
+        pigment.rect(0, 0, 0, 0)
+    } else {
+        pigment.rect(t.left, t.top, t.right - t.left, t.bottom - t.top)
+    }
+}
+
+/// Draw a line of text over what is there. It begins at x, and its baseline is the upper edge of the row `base`. Answers the part that may have
+/// changed, counted as x and base are; it can reach past the line, as an accent on a capital does, and past the area.
+///
+/// Call it, and `draw_cell`, where no `region` is open that ends before the book does: pictures made here are kept, and memory of the C library
+/// that is taken while a region is open ends with it.
+pub fn draw(
+    mut dst: pigment.Bitmap,
+    a: pigment.Area,
+    x: int,
+    base: int,
+    mut k: Book,
+    face: int,
+    s: str,
+    ink: pigment.Color,
+) -> pigment.Rect {
+    var t = Touched { left: 0, top: 0, right: 0, bottom: 0 }
+    put_line(mut dst, a, x, base, 0, 0, mut k, face, s, ink, mut t)
+    seen(t)
+}
+
+/// Draw one cluster into a terminal's cell of one or two columns with its corner at x, y, over what is there, cut to the cell. Lines and blocks
+/// (U+2500 to U+259F) fill the cell, so that neighbours meet.
+pub fn draw_cell(
+    mut dst: pigment.Bitmap,
+    a: pigment.Area,
+    x: int,
+    y: int,
+    mut k: Book,
+    face: int,
+    cluster: str,
+    columns: int,
+    ink: pigment.Color,
+) {
+    assert(columns == 1 || columns == 2)
+    var first: int = -1
+    for ch in cluster.chars() {
+        if first < 0 && !is_silent(ch as int) { first = ch as int }
+    }
+    if first < 0 then return
+    let c = copy k.faces[face]
+    let size = cells(k, face)
+    let wide = columns * size.wide
+    let within = pigment.clipped(a, pigment.rect(x, y, wide, size.high))
+    var t = Touched { left: 0, top: 0, right: 0, bottom: 0 }
+    let g = glyph_of(k.fonts[c.font], first)
+    let light = if is_light(ink) then 1 else 0
+    let whole = 2 * (STRETCHED + columns - 1) + light
+    if g > 0 && first >= 0x2591 && first <= 0x2593 {
+        let shade = k.fonts[c.font].glyphs + first - 0x2591
+        if put_glyph(mut dst, within, x, y, mut k, face, shade, whole, ink, mut t) then return
+    } else if g > 0 &&
+        first >= 0x2500 &&
+        first <= 0x259f &&
+        k.fonts[c.font].advance[g] > 0 &&
+        k.fonts[c.font].ascent > k.fonts[c.font].descent {
+        if put_glyph(mut dst, within, x, y, mut k, face, g, whole, ink, mut t) then return
+    } else {
+        let units = units_of(k.fonts[c.font], k.quick[c.font], c.even, cluster)
+        let start = sfnt.half(256 * wide - at(scale_of(k.fonts[c.font], c.size), units), 128)
+        put_line(mut dst, within, x, y + size.base, start, wide, mut k, face, cluster, ink, mut t)
+        return
+    }
+    put_cell_box(mut dst, within, x, y + size.base, wide, k.fonts[c.font], c.size, ink, mut t)
+}

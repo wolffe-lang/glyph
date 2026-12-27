@@ -24,3 +24,11 @@ const MIDDLE
 struct Line
 fn lines
 fn shorten
+fn end_book
+fn set_room
+struct Stats
+fn stats
+struct Cells
+fn cells
+fn draw
+fn draw_cell

@@ -1,6 +1,7 @@
 //! glyph reads fonts, and measures and lays out lines of text. A Book holds the fonts a program uses, and the sizes it uses them at;
 //! both are numbers in it. docs/LINES.md says how text becomes places, to the last unit.
 
+use glyph.limits
 use glyph.sfnt
 use std.fs
 
@@ -76,11 +77,23 @@ pub struct Book {
     fonts: List[sfnt.Font],
     quick: List[Quick],
     faces: List[Face],
+    shelf: Shelf,
 }
 
-/// A book with no fonts.
+/// A book with no fonts. It keeps 2 MiB of pictures of glyphs; `set_room` changes that.
 pub fn book() -> Book {
-    Book { fonts: List[sfnt.Font](), quick: List[Quick](), faces: List[Face]() }
+    Book {
+        fonts: List[sfnt.Font](),
+        quick: List[Quick](),
+        faces: List[Face](),
+        shelf: shelf(limits.ROOM),
+    }
+}
+
+/// Give back the pictures. A book that never drew has none.
+pub fn end_book(take k: Book) {
+    var s = k.shelf
+    end_shelf(mut s)
 }
 
 /// Take in a font from the bytes of its file, and answer its number.
