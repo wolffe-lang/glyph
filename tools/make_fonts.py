@@ -95,7 +95,7 @@ GLYPHS = [
     (560, simple([WEDGE], wide=True, instructions=b"\x4f\x4f\x4f")),     # 4 v
     (0, simple([[(-150, 520, 1), (-50, 640, 1), (-20, 520, 1)]])),       # 5 the accent
     (620, parts(part(1, 0, 0, flags=0x200), part(5, 335, 200))),         # 6 A with it
-    (300, parts(part(2, 10, 20, scale=(0.5,)))),                         # 7 one scale
+    (300, parts(part(2, 10, 20, scale=(0.5,)), part(18, 300, 0, scale=(0.5,)))),   # 7 one scale; some places fall on halves, some of them below 0
     (600, parts(part(2, 10, -20, scale=(0.75, 1.25)))),                  # 8 two
     (600, parts(part(2, 300, 0, scale=(0.6, 0.8, -0.8, 0.6)))),          # 9 turned
     (620, parts(part(6, 5, 5, small=True), part(7, 300, 0))),            # 10 parts of parts
@@ -106,7 +106,7 @@ GLYPHS = [
     (250, b""),                                                          # 15 space
     (900, simple([square(100, 0, 100), square(400, 0, 100), square(700, 0, 100)])),   # 16 ellipsis
     (500, simple([[(0, 0, 1), (32767, 0, 1), (32767, 32767, 1)]])),      # 17 as large as can be
-    (0, simple([square(-400, 600, 90)])),                                # 18 a second accent
+    (0, simple([square(-401, 601, 90)])),                                # 18 a second accent
     (200, simple([square(50, 0, 100)])),                                 # 19 full stop
 ]
 LETTERS = {0x20: 15, 0x2D: 14, 0x2E: 19, 0x41: 1, 0x42: 2, 0x43: 3, 0x56: 4, 0x61: 2, 0x62: 7, 0x63: 3, 0x64: 8, 0x65: 9, 0x66: 10,
@@ -379,6 +379,8 @@ def forged():
     put("map-none", file(tables(cmap=cmap((1, 0, map4(LETTERS))))), "fault bad_map cmap 0")
     put("map-other-form", file(tables(cmap=cmap((3, 10, map4(LETTERS))))), "fault bad_map cmap 0")
     put("groups-claimed", twelve((65, 66, 1), count=0xFFFFFFFF), "fault bad_table cmap 40")
+    spare = cmap((3, 10, u16(12, 0) + u32(16, 0, 9, 65, 66, 1) + b"spare"))
+    put("groups-claimed-more-bytes", file(tables(cmap=spare)), "fault bad_table cmap 45")
     put("groups-fall", twelve((65, 70, 1), (60, 64, 1)), "fault bad_map cmap 40")
     put("groups-overlap", twelve((65, 70, 1), (70, 80, 1)), "fault bad_map cmap 40")
     put("group-backwards", twelve((70, 65, 1)), "fault bad_map cmap 28")

@@ -1,0 +1,167 @@
+# Planted faults. tools/check-plants puts each into a copy of the library and demands that exactly the named rows fail, on the release
+# build. A name that ends in * stands for all rows that begin so. `within` limits an edit to one function. A plant whose text is not
+# found once is itself a failure.
+
+[[plant]]
+name = "believe a table is one byte longer than it is"
+file = "sfnt/font.lu"
+within = "fn there("
+edits = [["at > t.size - n", "at > t.size - n + 1"]]
+red = ["forged", "forged.small", "open"]
+
+[[plant]]
+name = "do not look whether a glyph is inside itself"
+file = "sfnt/outline.lu"
+within = "pub(pkg) fn outline("
+edits = [["if stack[i].glyph == part { again = true }", ""]]
+red = ["forged", "forged.small"]
+
+[[plant]]
+name = "do not hold the claimed count of groups against the table"
+file = "sfnt/font.lu"
+within = "fn groups("
+edits = [["if at + 16 + 12 * n > t.size {", "if n > 4294967295 {"]]
+red = ["forged", "forged.small", "open"]
+
+[[plant]]
+name = "count no work"
+file = "sfnt/layout.lu"
+within = "fn spend("
+edits = [["s.work += n", "s.work += 0"]]
+red = ["forged", "open"]
+
+[[plant]]
+name = "move a part before it is scaled"
+file = "sfnt/outline.lu"
+within = "fn settle("
+edits = [["o.x[i] = half(m.a * x + m.c * y, 16384)", "o.x[i] = half(m.a * (x + m.one) + m.c * y, 16384) - m.one"]]
+red = ["cut", "cut.small", "fuzz", "fuzz.small", "read.bare", "read.digits", "read.far", "read.old", "read.plain"]
+
+[[plant]]
+name = "round a half down"
+file = "sfnt/font.lu"
+within = "pub(pkg) fn half("
+edits = [["let over = 2 * n + d", "let over = 2 * n + d - 1"]]
+red = ["cut", "cut.small", "even.Inter-Regular", "even.Inter-SemiBold", "fuzz", "fuzz.small", "line.JetBrainsMono-Bold",
+       "line.JetBrainsMono-BoldItalic", "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.random", "line.small", "line.text",
+       "read.bare", "read.digits", "read.far", "read.old", "read.plain"]
+
+[[plant]]
+name = "take a place in the list of characters from the wrong start"
+file = "sfnt/font.lu"
+within = "fn segments("
+edits = [["here + far)", "here + far + 2)"]]
+red = ["cmap", "cut", "cut.small", "even.small", "fuzz", "fuzz.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text"]
+
+[[plant]]
+name = "count an extension from the lookup"
+file = "sfnt/layout.lu"
+within = "fn positions("
+edits = [["s += four_at(mut f.source, t, s + 4)", "s = at + four_at(mut f.source, t, s + 4)"]]
+red = ["cmap", "cut", "cut.small", "even.Inter-Regular", "even.Inter-SemiBold", "even.small", "forged", "forged.small", "fuzz", "fuzz.small",
+       "line.Inter-Regular", "line.Inter-SemiBold", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "open",
+       "outside.Inter-Regular", "outside.Inter-SemiBold", "read.Inter-Regular", "read.Inter-SemiBold", "read.digits", "read.old", "read.plain"]
+
+[[plant]]
+name = "add up all rules of a lookup, not only the first that fits"
+file = "sfnt/layout.lu"
+within = "pub(pkg) fn kern("
+edits = [["    for r in l.rules {", "    var sum: int = 0\n    for r in l.rules {"], ["if s.fits then return s.value", "sum += s.value"], ["    0", "    sum"]]
+red = ["cut", "even.small", "fuzz", "fuzz.small", "line.Inter-Regular", "line.Inter-SemiBold", "line.lines", "line.random", "line.shorten",
+       "line.small", "line.text", "outside.Inter-Regular", "outside.Inter-SemiBold", "read.Inter-Regular", "read.Inter-SemiBold", "read.digits",
+       "read.old", "read.plain"]
+
+[[plant]]
+name = "see every mark when kerning"
+file = "sfnt/layout.lu"
+within = "pub(pkg) fn unseen("
+edits = [["return f.sets[l.which][g] < 0", "return false"]]
+red = ["fuzz", "fuzz.small", "line.Inter-Regular", "line.Inter-SemiBold", "outside.Inter-Regular", "outside.Inter-SemiBold", "read.Inter-Regular",
+       "read.Inter-SemiBold", "read.digits", "read.old", "read.plain"]
+
+[[plant]]
+name = "put a mark at the pen"
+file = "line.lu"
+within = "pub(pkg) fn placed("
+edits = [["if on.found {", "if on.found && p.units < 0 {"]]
+red = ["outside.*"]
+
+[[plant]]
+name = "round the width of each letter"
+file = "line.lu"
+within = "fn write("
+edits = [["p.units += f.advance[g]", "p.units += f.advance[g] / 16 * 16"]]
+red = ["line.*", "even.*", "outside.*"]
+
+[[plant]]
+name = "draw a turned text as the font has it"
+file = "line.lu"
+within = "fn glyph_of("
+edits = [["if is_shown(cp) then 0 else sfnt.glyph(f, cp)", "if is_shown(cp) then sfnt.glyph(f, 65) else sfnt.glyph(f, cp)"]]
+red = ["line.lines", "line.random", "line.shorten", "line.text", "open"]
+
+[[plant]]
+name = "count the spaces at a line's end"
+file = "wrap.lu"
+within = "fn line("
+edits = [["while end > a && is_only(c, end - 1, SPACE) { end -= 1 }", ""]]
+red = ["even.*", "line.Inter-Regular", "line.Inter-SemiBold", "line.JetBrainsMono-Bold", "line.JetBrainsMono-BoldItalic",
+       "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.lines", "line.random", "line.small"]
+
+[[plant]]
+name = "begin a line with what closes a word"
+file = "wrap.lu"
+within = "fn may_end("
+edits = [["if closes(next) then return false", ""]]
+red = ["line.lines", "line.random"]
+
+[[plant]]
+name = "forget how wide the ellipsis is"
+file = "wrap.lu"
+within = "fn joined("
+edits = [["for cp in sign { write(f, mut p, cp) }", ""]]
+red = ["even.*", "line.Inter-Regular", "line.Inter-SemiBold", "line.JetBrainsMono-Bold", "line.JetBrainsMono-BoldItalic",
+       "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.random", "line.shorten", "line.small"]
+
+[[plant]]
+name = "cut between the characters of a cluster"
+file = "line.lu"
+within = "fn clusters("
+edits = [["if unicode.gb_boundary(mut st, cp) {", "if unicode.gb_boundary(mut st, cp) || cp > 0 {"]]
+red = ["even.*", "line.*"]
+
+[[plant]]
+name = "read a font's byte somewhere else"
+gate = "source"
+file = "sfnt/outline.lu"
+within = "fn one_of("
+edits = [["byte_at(f.source.bytes, f.glyf.start + at)", "f.source.bytes[f.glyf.start + at] as int"]]
+red = ["reads a font's byte outside byte_at"]
+
+[[plant]]
+name = "change a font by one byte"
+gate = "source"
+file = "fonts/inter/LICENSE.txt"
+edits = [["Copyright (c) 2016 The Inter Project Authors", "Copyright (c) 2016 The Inter Project Author"]]
+red = ["fonts/inter/LICENSE.txt is not the file"]
+
+[[plant]]
+name = "kern beside an even digit"
+file = "line.lu"
+within = "fn write("
+edits = [["for i in 0..f.kern.len { p.seen[i] = -1 }", ""]]
+red = ["even.small", "even.Inter-Regular", "even.Inter-SemiBold"]
+
+[[plant]]
+name = "leave an even digit at the left of its room"
+file = "line.lu"
+within = "fn write("
+edits = [["p.letter_at = p.units + sfnt.half(p.even - f.advance[g], 2)", "p.letter_at = p.units"]]
+red = ["even.small", "even.Inter-Regular", "even.Inter-SemiBold"]
+
+[[plant]]
+name = "leave the working lists of a broken text with the caller"
+file = "wrap.lu"
+within = "pub fn lines("
+edits = [["    region work {", "    if s.len >= 0 {"]]
+red = ["steady"]

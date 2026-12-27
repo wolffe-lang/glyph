@@ -154,7 +154,7 @@ def line_answers(asks, fonts):
 # ---- the rows
 
 # In the made fonts most letters are missing, which is part of what is asked.
-TEXTS = ["", "A", " ", "VAVA AV.", "AVo-c", "A\u0301B", "\u0301A", "A\u0301\u0308o\u0308 \u0308", "-a A-v 3-4 a--b A-", "A) A !A .", "Ao\r\nB\rv\n", "\n\nA\n",
+TEXTS = ["", "A", " ", "VAVA AV.", "AVo-c", "A\u0301B", "\u0301A", "A\u0301\u0308o\u0308 \u0308", "-a A-v 3-4 a--b A-", "A) A !A .", "A-) A\u2014!A\u2010o", "Ao\r\nB\rv\n", "\n\nA\n",
          "o\u2028A\u2029", "A\u202eexe.o", "o\u200bA\u00adv\u2060V", "\U0001F1E9\U0001F1EA\U0001F1EB\U0001F1F7\U0001F1EC", "\U0001F468\u200d\U0001F469\u200d\U0001F467 A",
          "o\tA", "AAAAAAAAAAAAAAAA", "A   ov   A", "   A", "A   ", "o\u2019v \u2014A\u2014o A\u2010v", "\u4e2d\u6587 A", "A\u0085v\\o", "Ao vA oo.AA o-A vvv AoAo c"]
 NUMBERS = ["1,117.41 A1V", "10 of 7110-1", "1111", "0000", "7171", "A1\u03011 1A", "17 MB (1987)", "0123456789"]
