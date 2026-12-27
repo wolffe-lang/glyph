@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""How long the calls take, for a look and not as a gate.
+
+    python3 -I tools/bench [FONT]
+"""
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+WORK = ROOT / ".work" / "bench"
+
+
+def main():
+    font = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "fonts/inter/Inter-Regular.ttf"
+    shutil.rmtree(WORK, ignore_errors=True)
+    WORK.mkdir(parents=True)
+    shutil.copy(ROOT / "bench/main.lu", WORK)
+    (WORK / "glyph").symlink_to(ROOT)
+    got = subprocess.run([(ROOT / ".wolf-bin/bin/wolf").resolve(), "build", "--release", "main.lu", "-o", "main.bin"], cwd=WORK, capture_output=True, text=True)
+    if got.returncode != 0:
+        print(got.stdout + got.stderr)
+        return 1
+    return subprocess.run(["./main.bin", font], cwd=WORK).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,76 @@
+//! How long the calls take with a real font: `main FONT`. Each line is the best of five, in microseconds. A busy machine only ever makes
+//! one slower.
+
+use glyph
+use std.fs
+use std.time
+
+const NAMES: int = 100000
+
+fn best(
+    kind: int,
+    b: List[byte],
+    mut k: glyph.Book,
+    face: int,
+    names: List[str],
+    mut seen: int,
+) -> int {
+    var least: int = -1
+    for turn in 0..5 {
+        let t = time.monotonic_ns()
+        region work {
+            match kind {
+                0 => {
+                    var one = glyph.book()
+                    let font = glyph.read_font(mut one, take copy b) else -1
+                    seen += font
+                },
+                1 => {
+                    for i in 0..NAMES { seen += glyph.measure(k, face, names[i % names.len]) }
+                },
+                2 => {
+                    for i in 0..50 {
+                        seen += glyph.shorten(k, face, names[i], 90, glyph.MIDDLE).len
+                    }
+                },
+                3 => {
+                    for i in 0..50 { seen += glyph.caret_at(k, face, names[i], 20) }
+                },
+                _ => {
+                    seen += glyph.lines(k, face, names[0], 60, 0).len
+                },
+            }
+        }
+        let took = time.monotonic_ns() - t
+        if least < 0 || took < least { least = took }
+    }
+    least
+}
+
+fn main() -> int {
+    let args = env_args()
+    let b = fs.read_bytes(args[0]) else |_| List[byte]()
+    var k = glyph.book()
+    let font = glyph.read_font(mut k, take copy b) else |_| {
+        print("FAIL the font cannot be used")
+        return 1
+    }
+    let face = glyph.face(mut k, font, 832)
+    let even = glyph.even_digits(mut k, face)
+    var names = List[str]()
+    for i in 0..1000 { (mut names).push("Report {i} to AVA (copy).pdf") }
+    var seen: int = 0
+    let open = best(0, b, mut k, face, names, mut seen)
+    let all = best(1, b, mut k, face, names, mut seen)
+    let evened = best(1, b, mut k, even, names, mut seen)
+    let short = best(2, b, mut k, face, names, mut seen)
+    let carets = best(3, b, mut k, face, names, mut seen)
+    let broken = best(4, b, mut k, face, names, mut seen)
+    print("open {open / 1000} us")
+    print("names {all / 1000} us, for {NAMES} of about 26 characters")
+    print("names_even {evened / 1000} us, the same with even digits")
+    print("shorten {short / 1000} us, for 50 names in the middle")
+    print("caret {carets / 1000} us, for 50 names")
+    print("lines {broken / 1000} us, for one name in three lines")
+    if seen == 0 then 1 else 0
+}
