@@ -1,0 +1,39 @@
+//! One line of text: characters to glyphs, glyphs to places.
+
+/// How wide a text is, in whole pixels, rounded up.
+pub fn measure(k: Book, face: int, s: str) -> int {
+    0
+}
+
+/// Where a caret stands before the cluster that holds a byte of the text, in pixels from its left end.
+pub fn caret_at(k: Book, face: int, s: str, index: int) -> int {
+    0
+}
+
+/// The byte before which a caret stands that is nearest to `x` pixels from the text's left end.
+pub fn byte_at(k: Book, face: int, s: str, x: int) -> int {
+    0
+}
+
+/// The byte where the next cluster begins, after the one that holds `byte`; the text's end after the last.
+pub fn next_cluster(s: str, index: int) -> int {
+    0
+}
+
+/// The byte where the last cluster begins that begins before `byte`; 0 if there is none.
+pub fn prev_cluster(s: str, index: int) -> int {
+    0
+}
+
+/// A glyph of a line, and where its origin goes: units to the right of the line's beginning and above its baseline.
+struct Placed {
+    pub(pkg) glyph: int,
+    pub(pkg) x: int,
+    pub(pkg) y: int,
+}
+
+/// Every glyph of a line in its place.
+#[allow(w0315)] // only the tests use it yet
+pub(pkg) fn placed(k: Book, face: int, s: str) -> List[Placed] {
+    List[Placed]()
+}

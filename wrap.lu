@@ -1,0 +1,27 @@
+//! Text that is wider than its place: broken into lines, or shortened.
+
+/// Shorten at the end.
+pub const END: int = 0
+
+/// Shorten in the middle, so that the ending stays.
+pub const MIDDLE: int = 1
+
+/// A line of a longer text: the bytes it shows, how wide they are in pixels, and how many characters are boxes.
+pub struct Line {
+    pub from: int,
+    pub to: int,
+    pub width: int,
+    pub missing: int,
+}
+
+/// Break a text into lines of at most `width` pixels, and answer the first `most` of them, or all if `most` is 0. A cluster that is
+/// wider has a line of its own.
+pub fn lines(k: Book, face: int, s: str, width: int, most: int) -> List[Line] {
+    List[Line]()
+}
+
+/// The text itself if it fits in `width` pixels; else as much of it as does, with an ellipsis at the END or in the MIDDLE. Nothing
+/// if not even that fits.
+pub fn shorten(k: Book, face: int, s: str, width: int, where: int) -> str {
+    s
+}

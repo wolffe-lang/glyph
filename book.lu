@@ -1,0 +1,143 @@
+//! glyph reads fonts, and measures and lays out lines of text. A Book holds the fonts a program uses, and the sizes it uses them at;
+//! both are numbers in it. docs/LINES.md says how text becomes places, to the last unit.
+
+use glyph.sfnt
+use std.fs
+
+/// Why a font cannot be used.
+pub error FontError = {
+    /// The file is no font at all.
+    not_a_font,
+    /// Several fonts in one file, which is not read yet.
+    collection,
+    /// Its outlines are of the other kind, which is not read yet.
+    cff_outlines,
+    /// It has no outlines.
+    no_outlines,
+    /// A table that every font needs is not there.
+    missing_table,
+    /// A table ends too early, or lies outside the file.
+    bad_table,
+    /// A number is not one that can be.
+    bad_value,
+    /// Its list of characters is broken, or there is none that can be used.
+    bad_map,
+}
+
+/// Why a font file was not opened.
+pub error OpenError = {
+    /// There is no such file.
+    not_found,
+    /// It may not be read.
+    denied,
+    /// Reading it failed.
+    io,
+    /// The file is no font that can be used; `font_fault` says more.
+    bad_font,
+}
+
+/// What is wrong with a font, for logs: why, in which table and how many bytes into it. `why` is empty if nothing is.
+pub struct FontFault {
+    pub why: str,
+    pub table: str,
+    pub at: int,
+}
+
+// A font at a size, in 1/64 pixel for each em. `even` is the room that every digit gets, in units, or -1 for its own.
+struct Face {
+    font: int,
+    size: int,
+    even: int,
+}
+
+/// The fonts and sizes of a program.
+pub struct Book {
+    fonts: List[sfnt.Font],
+    faces: List[Face],
+}
+
+/// A book with no fonts.
+pub fn book() -> Book {
+    Book { fonts: List[sfnt.Font](), faces: List[Face]() }
+}
+
+/// Take in a font from the bytes of its file, and answer its number.
+pub fn read_font(mut k: Book, take b: List[byte]) -> int ! FontError {
+    let f = sfnt.read(take b)
+    match f.source.why {
+        "" => {},
+        "collection" => return collection,
+        "cff_outlines" => return cff_outlines,
+        "no_outlines" => return no_outlines,
+        "missing_table" => return missing_table,
+        "bad_table" => return bad_table,
+        "bad_value" => return bad_value,
+        "bad_map" => return bad_map,
+        _ => return not_a_font,
+    }
+    (mut k.fonts).push(f)
+    k.fonts.len - 1
+}
+
+/// Take in a font from a file. Nothing but this call touches the disk.
+pub fn open_font(mut k: Book, path: str) -> int ! OpenError {
+    let b = fs.read_bytes(path) else |e| {
+        match e {
+            not_found => return not_found,
+            denied => return denied,
+            _ => return io,
+        }
+    }
+    read_font(mut k, take b) else |_| { return bad_font }
+}
+
+/// What is wrong with the bytes of a font.
+pub fn font_fault(b: List[byte]) -> FontFault {
+    let f = sfnt.read(take copy b)
+    FontFault { why: f.source.why, table: f.source.table, at: f.source.at }
+}
+
+/// The font's name.
+pub fn family(k: Book, font: int) -> str {
+    k.fonts[font].family
+}
+
+/// Tables of the font that are broken and not used. Without `GPOS` there is no kerning.
+pub fn dropped(k: Book, font: int) -> List[str] {
+    copy k.fonts[font].dropped
+}
+
+/// Whether the font has a glyph of its own for a character. Every other one is a box.
+pub fn has_glyph(k: Book, font: int, cp: int) -> bool {
+    false
+}
+
+/// A font at a size, in 1/64 pixel for each em: 13 pixels are 832. The same question gives the same number.
+pub fn face(mut k: Book, font: int, size: int) -> int {
+    assert(font >= 0 && font < k.fonts.len)
+    let s = if size < 64 then 64 else if size > 131072 then 131072 else size
+    number_of(mut k, Face { font: font, size: s, even: -1 })
+}
+
+/// The same face with digits that all take the same room, for numbers that change in place. Nothing is kerned to a digit.
+pub fn even_digits(mut k: Book, face: int) -> int {
+    face
+}
+
+fn number_of(mut k: Book, c: Face) -> int {
+    for i in 0..k.faces.len {
+        if k.faces[i].font == c.font && k.faces[i].size == c.size && k.faces[i].even == c.even then return i
+    }
+    (mut k.faces).push(copy c)
+    k.faces.len - 1
+}
+
+/// Pixels from the top of a line to its baseline.
+pub fn ascent(k: Book, face: int) -> int {
+    0
+}
+
+/// Pixels from the top of a line to the top of the next.
+pub fn line_height(k: Book, face: int) -> int {
+    0
+}

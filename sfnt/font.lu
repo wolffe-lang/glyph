@@ -1,0 +1,180 @@
+//! sfnt: from the bytes of a font file to numbers. docs/READING.md says what is checked, in what order, and what each fault
+//! is called. A font may come from anyone, so no byte is read before its place is known to exist, and `byte_at` is the only
+//! place that reads one.
+
+// The file, and the first fault that was found in it: why, in which table, and where.
+struct Source {
+    pub(pkg) bytes: List[byte],
+    pub(pkg) why: str,
+    pub(pkg) table: str,
+    pub(pkg) at: int,
+    // How much the table being read has asked for.
+    work: int,
+}
+
+// A table's range in the file, which is known to exist.
+struct Table {
+    pub(pkg) name: str,
+    pub(pkg) start: int,
+    pub(pkg) size: int,
+}
+
+// A part of a lookup, spread out by glyph so that one look answers. What the lists hold depends on `kind`: layout.lu says.
+struct Rule {
+    pub(pkg) kind: int,
+    pub(pkg) cover: List[int],
+    pub(pkg) one: List[int],
+    pub(pkg) two: List[int],
+    pub(pkg) rows: int,
+    pub(pkg) across: int,
+    pub(pkg) cells: List[int],
+    pub(pkg) more: List[int],
+}
+
+// Rules of which the first that fits is used, and which marks they do not see.
+struct Lookup {
+    pub(pkg) flag: int,
+    pub(pkg) which: int,
+    pub(pkg) rules: List[Rule],
+}
+
+/// A font that was read. If `source.why` is not empty it cannot be used, and the rest means nothing.
+pub(pkg) struct Font {
+    pub(pkg) source: Source,
+    pub(pkg) em: int,
+    pub(pkg) glyphs: int,
+    pub(pkg) ascent: int,
+    pub(pkg) descent: int,
+    /// The heights of small letters and of capitals; 0 if the font does not say.
+    pub(pkg) small: int,
+    pub(pkg) tall: int,
+    pub(pkg) family: str,
+    /// Tables that were broken and are not used.
+    pub(pkg) dropped: List[str],
+    pub(pkg) advance: List[int],
+    pub(pkg) place: List[int],
+    pub(pkg) glyf: Table,
+    pub(pkg) cmap: Table,
+    // The characters: runs from `from` to `to`. With `far` below 0 the glyph is the character plus `move_by`; else it stands
+    // in the table, that far in, for the first of the run.
+    from: List[int],
+    to: List[int],
+    move_by: List[int],
+    far: List[int],
+    short: bool,
+    /// For each glyph 1 for a letter, 3 for a mark; empty if the font does not say.
+    pub(pkg) sort: List[int],
+    pub(pkg) attach: List[int],
+    pub(pkg) sets: List[List[int]],
+    pub(pkg) kern: List[Lookup],
+    pub(pkg) mark: List[Lookup],
+}
+
+/// The nearest whole number to n / d, a half going up; d is above 0.
+pub(pkg) fn half(n: int, d: int) -> int {
+    let over = 2 * n + d
+    let q = over / (2 * d)
+    if over % (2 * d) < 0 then q - 1 else q
+}
+
+// The byte at a place, or -1 where there is none.
+fn byte_at(b: List[byte], at: int) -> int {
+    if at < 0 || at >= b.len then return -1
+    b[at] as int
+}
+
+// Note a fault, if it is the first.
+fn fault(mut s: Source, why: str, table: str, at: int) {
+    if s.why == "" {
+        s.why = why
+        s.table = table
+        s.at = at
+    }
+}
+
+fn none() -> Table {
+    Table { name: "", start: 0, size: 0 }
+}
+
+fn nothing(take b: List[byte]) -> Font {
+    Font {
+        source: Source { bytes: b, why: "", table: "", at: 0, work: 0 },
+        em: 0,
+        glyphs: 0,
+        ascent: 0,
+        descent: 0,
+        small: 0,
+        tall: 0,
+        family: "",
+        dropped: List[str](),
+        advance: List[int](),
+        place: List[int](),
+        glyf: none(),
+        cmap: none(),
+        from: List[int](),
+        to: List[int](),
+        move_by: List[int](),
+        far: List[int](),
+        short: false,
+        sort: List[int](),
+        attach: List[int](),
+        sets: List[List[int]](),
+        kern: List[Lookup](),
+        mark: List[Lookup](),
+    }
+}
+
+/// Read a font. What is wrong with it, if anything, is in its `source`.
+pub(pkg) fn read(take b: List[byte]) -> Font {
+    nothing(take b)
+}
+
+/// The glyph of a character, or 0, the missing glyph.
+pub(pkg) fn glyph(f: Font, cp: int) -> int {
+    0
+}
+
+/// How much further apart, in units, one kerning lookup puts two glyphs that follow each other.
+pub(pkg) fn kern(l: Lookup, a: int, b: int) -> int {
+    0
+}
+
+/// Whether a lookup passes over a glyph as if it were not there.
+pub(pkg) fn unseen(f: Font, l: Lookup, g: int) -> bool {
+    false
+}
+
+// Where a mark's origin goes, counted from the origin of the letter it stands on.
+struct Spot {
+    pub(pkg) found: bool,
+    pub(pkg) x: int,
+    pub(pkg) y: int,
+}
+
+/// The place of a mark on a letter. Of several lookups that know one, the last wins.
+pub(pkg) fn spot(f: Font, letter: int, mark: int) -> Spot {
+    Spot { found: false, x: 0, y: 0 }
+}
+
+/// Points, whether each is on the curve, and the last point of each contour. If `why` is not empty the glyph is broken, at
+/// that place in `glyf`, and the lists mean nothing.
+struct Outline {
+    pub(pkg) x: List[int],
+    pub(pkg) y: List[int],
+    pub(pkg) on: List[bool],
+    pub(pkg) ends: List[int],
+    pub(pkg) why: str,
+    pub(pkg) at: int,
+}
+
+/// The outline of glyph `g`, which exists.
+pub(pkg) fn outline(f: Font, g: int) -> Outline {
+    Outline {
+        x: List[int](),
+        y: List[int](),
+        on: List[bool](),
+        ends: List[int](),
+        why: "",
+        at: 0,
+    }
+}
