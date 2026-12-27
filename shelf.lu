@@ -1,0 +1,363 @@
+//! The pictures of glyphs, kept so that each is made once. docs/PICTURES.md says how one is made. A picture is coverage and knows no colour.
+
+use glyph.limits
+use glyph.sfnt
+use pigment
+
+// The ways one glyph is kept: at four quarters of a pixel and stretched to a cell of one or two columns, each for dark and for light ink.
+const WAYS: int = 12
+
+const STRETCHED: int = 4
+
+// Glyphs of a face are looked up in groups of this many, and only groups that are used have room.
+const GROUP: int = 64
+
+// The shades U+2591 to U+2593 are kept as if they were glyphs after the font's last.
+const SHADES: int = 3
+
+// What a place says of a glyph besides the number of its picture: not made yet, and drawn as missing.
+const UNMADE: int = -1
+
+const MISSING: int = -2
+
+// What each kept picture costs besides its pixels.
+const RECORD: int = 64
+
+struct Picture {
+    m: pigment.Mask,
+    // Its corner, from where the glyph begins, and its size, in pixels.
+    left: int,
+    top: int,
+    wide: int,
+    high: int,
+}
+
+struct Shelf {
+    room: int,
+    used: int,
+    pictures: List[Picture],
+    // For each picture its place in `places`, -1 if the picture is gone, and the ones used just after and just before it.
+    place: List[int],
+    newer: List[int],
+    older: List[int],
+    newest: int,
+    oldest: int,
+    // Numbers of pictures that are gone.
+    free: List[int],
+    // For each face where its groups begin in `groups`, or -1; and for each group of glyphs where its places begin in `places`, or -1. Only
+    // numbers, in lists of the shelf's own, so that a caller may draw while it uses scratch memory.
+    first: List[int],
+    groups: List[int],
+    places: List[int],
+    path: pigment.Path,
+    // The line being drawn: its glyphs and their places in units.
+    line: List[int],
+    line_x: List[int],
+    line_y: List[int],
+    kept: int,
+    made: int,
+    dropped: int,
+    bad: int,
+}
+
+fn shelf(room: int) -> Shelf {
+    Shelf {
+        room: room,
+        used: 0,
+        pictures: List[Picture](),
+        place: List[int](),
+        newer: List[int](),
+        older: List[int](),
+        newest: -1,
+        oldest: -1,
+        free: List[int](),
+        first: List[int](),
+        groups: List[int](),
+        places: List[int](),
+        path: pigment.path(),
+        line: List[int](),
+        line_x: List[int](),
+        line_y: List[int](),
+        kept: 0,
+        made: 0,
+        dropped: 0,
+        bad: 0,
+    }
+}
+
+// Where the shelf notes a glyph of a face, made in one way.
+fn place_of(mut s: Shelf, face: int, glyphs: int, g: int, way: int) -> int {
+    assert(g >= 0 && g < glyphs + SHADES)
+    while s.first.len <= face { (mut s.first).push(-1) }
+    if s.first[face] < 0 {
+        s.first[face] = s.groups.len
+        for i in 0..(glyphs + SHADES + GROUP - 1) / GROUP { (mut s.groups).push(-1) }
+    }
+    let group = s.first[face] + g / GROUP
+    if s.groups[group] < 0 {
+        s.groups[group] = s.places.len
+        for i in 0..GROUP * WAYS { (mut s.places).push(UNMADE) }
+    }
+    s.groups[group] + g % GROUP * WAYS + way
+}
+
+// Take a picture out of the order of use.
+fn unlink(mut s: Shelf, i: int) {
+    let a = s.newer[i]
+    let b = s.older[i]
+    if a >= 0 { s.older[a] = b } else { s.newest = b }
+    if b >= 0 { s.newer[b] = a } else { s.oldest = a }
+}
+
+fn link(mut s: Shelf, i: int) {
+    s.newer[i] = -1
+    s.older[i] = s.newest
+    if s.newest >= 0 { s.newer[s.newest] = i } else { s.oldest = i }
+    s.newest = i
+}
+
+fn cost(p: Picture) -> int {
+    p.wide * p.high + RECORD
+}
+
+// Drop the pictures used longest ago until `more` bytes fit beside the others.
+fn make_room(mut s: Shelf, more: int) {
+    while s.oldest >= 0 && s.used + more > s.room {
+        let i = s.oldest
+        unlink(mut s, i)
+        s.used -= cost(s.pictures[i])
+        // The list still holds the name of the mask, but nothing looks at a picture that is gone.
+        let m = copy s.pictures[i].m
+        pigment.end_mask(take m)
+        s.places[s.place[i]] = UNMADE
+        s.place[i] = -1
+        (mut s.free).push(i)
+        s.kept -= 1
+        s.dropped += 1
+    }
+}
+
+// Keep a picture, which fits on the shelf; answers its number.
+fn keep_picture(mut s: Shelf, place: int, take p: Picture) -> int {
+    let c = cost(p)
+    make_room(mut s, c)
+    s.used += c
+    s.kept += 1
+    var i = s.pictures.len
+    if s.free.len > 0 {
+        i = (mut s.free).pop() else 0
+        s.pictures[i] = copy p
+        s.place[i] = place
+    } else {
+        (mut s.pictures).push(copy p)
+        (mut s.place).push(place)
+        (mut s.newer).push(-1)
+        (mut s.older).push(-1)
+    }
+    s.places[place] = i
+    link(mut s, i)
+    i
+}
+
+fn end_shelf(mut s: Shelf) {
+    s.room = 0
+    make_room(mut s, 1)
+}
+
+// How units and doubled units become places, 1/256 pixel each.
+struct Scale {
+    size: int,
+    em: int,
+    // The heights that are fitted, before and after; `tall` is 0 if none are.
+    small: int,
+    tall: int,
+    to_small: int,
+    to_tall: int,
+}
+
+fn scale_of(f: sfnt.Font, size: int) -> Scale {
+    let small = sfnt.half(4 * f.small * size, f.em)
+    let tall = sfnt.half(4 * f.tall * size, f.em)
+    var s = Scale { size: size, em: f.em, small: small, tall: tall, to_small: 0, to_tall: 0 }
+    if size >= limits.FIT_BELOW || small <= 0 || small >= tall {
+        s.tall = 0
+        return s
+    }
+    s.to_small = 256 * sfnt.half(small, 256)
+    if s.to_small < 256 { s.to_small = 256 }
+    s.to_tall = 256 * sfnt.half(tall, 256)
+    if s.to_tall < s.to_small + 256 { s.to_tall = s.to_small + 256 }
+    s
+}
+
+fn at(s: Scale, units: int) -> int {
+    sfnt.half(4 * units * s.size, s.em)
+}
+
+fn fit(s: Scale, y: int) -> int {
+    if s.tall == 0 || y <= 0 then return y
+    if y <= s.small then return sfnt.half(y * s.to_small, s.small)
+    if y > s.tall then return y + s.to_tall - s.tall
+    s.to_small + sfnt.half((y - s.small) * (s.to_tall - s.to_small), s.tall - s.small)
+}
+
+// Points in half units, with those put in that lie halfway between two handles. Contours of one point are left out.
+struct Rings {
+    x: List[int],
+    y: List[int],
+    on: List[bool],
+    ends: List[int],
+}
+
+fn rings(o: sfnt.Outline) -> Rings {
+    var r = Rings { x: List[int](), y: List[int](), on: List[bool](), ends: List[int]() }
+    if o.why != "" then return r
+    var first: int = 0
+    for end in o.ends {
+        if end > first {
+            for i in first..end + 1 {
+                let j = if i == end then first else i + 1
+                (mut r.x).push(2 * o.x[i])
+                (mut r.y).push(2 * o.y[i])
+                (mut r.on).push(o.on[i])
+                if !o.on[i] && !o.on[j] {
+                    (mut r.x).push(o.x[i] + o.x[j])
+                    (mut r.y).push(o.y[i] + o.y[j])
+                    (mut r.on).push(true)
+                }
+            }
+            (mut r.ends).push(r.x.len)
+        }
+        first = end + 1
+    }
+    r
+}
+
+// Draw the contours, whose points are places by now, into a path whose corner is at `left`, `top`.
+fn trace(mut p: pigment.Path, r: Rings, left: int, top: int) {
+    pigment.clear_path(mut p)
+    var first: int = 0
+    for end in r.ends {
+        let n = end - first
+        var start = first
+        while !r.on[start] { start += 1 }
+        pigment.move_to(mut p, r.x[start] - left, r.y[start] - top)
+        var k: int = 1
+        while k <= n {
+            let i = first + (start - first + k) % n
+            if r.on[i] {
+                pigment.line_to(mut p, r.x[i] - left, r.y[i] - top)
+                k += 1
+            } else {
+                let j = first + (start - first + k + 1) % n
+                pigment.bend_to(mut p, r.x[i] - left, r.y[i] - top, r.x[j] - left, r.y[j] - top)
+                k += 2
+            }
+        }
+        pigment.close_path(mut p)
+        first = end
+    }
+}
+
+// Down to a whole pixel.
+fn pixel_below(v: int) -> int {
+    let q = v / 256
+    if v % 256 < 0 then q - 1 else q
+}
+
+// Strengthen coverage for light ink.
+fn strengthen(mut m: pigment.Mask, wide: int, high: int) {
+    for y in 0..high {
+        for x in 0..wide {
+            let c = pigment.coverage(m, x, y)
+            if c > 0 && c < 255 {
+                pigment.cover(
+                    mut m,
+                    pigment.rect(x, y, 1, 1),
+                    c + sfnt.half(limits.TONE * c * (255 - c), 65280),
+                )
+            }
+        }
+    }
+}
+
+// The picture of a shade: a cell that is covered evenly.
+fn shade(g: int, light: bool, wide: int, high: int) -> Picture ! {bad, no_memory} {
+    if wide > limits.GLYPH_SIDE || high > limits.GLYPH_SIDE || wide * high > limits.GLYPH_PIXELS then return bad
+    var m = pigment.mask(wide, high) else |_| { return no_memory }
+    pigment.cover(mut m, pigment.rect(0, 0, wide, high), sfnt.half(255 * (g + 1), 4))
+    if light { strengthen(mut m, wide, high) }
+    Picture { m: m, left: 0, top: 0, wide: wide, high: high }
+}
+
+// Make the picture of a glyph, in a quarter or stretched to a cell. `bad` if its outline is broken or it is too large.
+fn picture(
+    f: sfnt.Font,
+    size: int,
+    g: int,
+    way: int,
+    cell: Cells,
+    mut path: pigment.Path,
+) -> Picture ! {bad, no_memory} {
+    let light = way % 2 == 1
+    let kind = way / 2
+    var left: int = 0
+    var top: int = 0
+    var wide: int = 0
+    var high: int = 0
+    var broken = false
+    if g >= f.glyphs then return shade(g - f.glyphs, light, cell.wide * (kind - STRETCHED + 1), cell.high)?
+    region work {
+        let o = sfnt.outline(f, g)
+        broken = o.why != ""
+        var r = rings(o)
+        if !broken && r.x.len > 0 {
+            if kind >= STRETCHED {
+                wide = cell.wide * (kind - STRETCHED + 1)
+                high = cell.high
+                let tall = f.ascent - f.descent
+                for i in 0..r.x.len {
+                    r.x[i] = sfnt.half(128 * r.x[i] * wide, f.advance[g])
+                    r.y[i] = sfnt.half(128 * (2 * f.ascent - r.y[i]) * high, tall)
+                    let far = 256 * limits.GLYPH_SIDE
+                    if r.x[i] > far || r.x[i] < -far || r.y[i] > far || r.y[i] < -far {
+                        broken = true
+                    }
+                }
+            } else {
+                let s = scale_of(f, size)
+                for i in 0..r.x.len {
+                    r.x[i] = sfnt.half(2 * r.x[i] * size, f.em) + 64 * kind
+                    r.y[i] = 0 - fit(s, sfnt.half(2 * r.y[i] * size, f.em))
+                }
+                var x0 = r.x[0]
+                var x1 = r.x[0]
+                var y0 = r.y[0]
+                var y1 = r.y[0]
+                for i in 1..r.x.len {
+                    if r.x[i] < x0 { x0 = r.x[i] }
+                    if r.x[i] > x1 { x1 = r.x[i] }
+                    if r.y[i] < y0 { y0 = r.y[i] }
+                    if r.y[i] > y1 { y1 = r.y[i] }
+                }
+                left = pixel_below(x0)
+                top = pixel_below(y0)
+                wide = pixel_below(x1 + 255) - left
+                high = pixel_below(y1 + 255) - top
+            }
+            if wide > limits.GLYPH_SIDE ||
+                high > limits.GLYPH_SIDE ||
+                wide * high > limits.GLYPH_PIXELS {
+                broken = true
+            }
+        }
+        if !broken { trace(mut path, r, 256 * left, 256 * top) }
+    }
+    if broken then return bad
+    var m = pigment.mask(wide, high) else |_| { return no_memory }
+    if wide * high > 0 {
+        pigment.fill_path(mut m, pigment.rect(0, 0, wide, high), path, false)
+        if light { strengthen(mut m, wide, high) }
+    }
+    Picture { m: m, left: left, top: top, wide: wide, high: high }
+}
