@@ -165,3 +165,19 @@ file = "wrap.lu"
 within = "pub fn lines("
 edits = [["    region work {", "    if s.len >= 0 {"]]
 red = ["steady"]
+
+[[plant]]
+name = "take a pair the wrong way round when measuring quickly"
+file = "line.lu"
+within = "fn quickly("
+edits = [["q.apart[last * 128 + c]", "q.apart[c * 128 + last]"]]
+red = ["even.Inter-Regular", "even.Inter-SemiBold", "line.Inter-Regular", "line.Inter-SemiBold", "line.random", "line.small", "outside.Inter-Regular",
+       "outside.Inter-SemiBold"]
+
+[[plant]]
+name = "measure an accent quickly, as a letter"
+file = "line.lu"
+within = "fn quickly("
+edits = [["if c > 127 then return -1", "if c > 127 { continue }"]]
+red = ["line.Inter-Regular", "line.Inter-SemiBold", "line.JetBrainsMono-Bold", "line.JetBrainsMono-BoldItalic", "line.JetBrainsMono-Italic",
+       "line.JetBrainsMono-Regular", "line.lines", "line.random", "line.shorten", "line.text", "outside.Inter-Regular", "outside.Inter-SemiBold"]

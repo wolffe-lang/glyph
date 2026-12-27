@@ -251,7 +251,7 @@ def rows():
     three = ("text", "lines", "shorten")
     for word in three:
         out[f"line.{word}"] = ("lines", [x for font in ("plain 832", "far 1248", "bare 704", "plain 13", "far 9999999") for x in (f"font {font}", *ask([word], TEXTS))], False, {})
-    out["line.small"] = ("lines", ["font plain 832", *ask(three, TEXTS[3:9])], True, {})
+    out["line.small"] = ("lines", ["font plain 832", *ask(three, TEXTS[3:9]), "font plain 64000", "kerned AVovc-. "], True, {})
     out["steady"] = ("lines", ["font Inter-Regular 832", f"steady {spelled(SENTENCES[0])}"], False, {})
     out["open"] = ("lines", [f"open {n}" for n in ("nowhere", *good, *bad)], False, {})
     out["line.random"] = ("lines", ["font plain 832", *ask(three, random_texts(150)), "font old 704", *ask(three, random_texts(60))], False, {})
