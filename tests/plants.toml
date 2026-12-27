@@ -103,12 +103,7 @@ name = "round the width of each letter"
 file = "line.lu"
 within = "fn write("
 edits = [["p.units += f.advance[g]", "p.units += f.advance[g] / 16 * 16"]]
-red = ["cache.same", "draw.forged", "draw.fuzz", "draw.random", "draw.scratch", "draw.small", "draw.steady", "even.*", "line.*", "outside.*",
-       "picture.accent.row", "picture.accents", "picture.clear", "picture.cut", "picture.even", "picture.faded", "picture.inter.11.letters",
-       "picture.inter.13.dark", "picture.inter.13.letters", "picture.inter.19", "picture.inter.22.letters", "picture.inter.26.letters",
-       "picture.inter.signs", "picture.kerned", "picture.missing", "picture.mono.11.letters", "picture.mono.13.dark", "picture.mono.13.letters",
-       "picture.mono.19", "picture.mono.22.letters", "picture.mono.26.letters", "picture.mono.signs", "picture.scripts", "picture.small.accents",
-       "picture.small.letters", "picture.small.missing", "picture.small.parts", "picture.small.quarters", "picture.small.unfitted", "width",
+red = ["cache.same", "draw.random", "draw.small", "even.*", "line.*", "outside.*", "picture.accents", "picture.small.accents", "width",
        "width.small"]
 
 [[plant]]
@@ -169,14 +164,14 @@ name = "kern beside an even digit"
 file = "line.lu"
 within = "fn write("
 edits = [["for i in 0..f.kern.len { p.seen[i] = -1 }", ""]]
-red = ["draw.random", "even.Inter-Regular", "even.Inter-SemiBold", "even.small", "width"]
+red = ["even.Inter-Regular", "even.Inter-SemiBold", "even.small", "width"]
 
 [[plant]]
 name = "leave an even digit at the left of its room"
 file = "line.lu"
 within = "fn write("
 edits = [["p.letter_at = p.units + sfnt.half(p.even - f.advance[g], 2)", "p.letter_at = p.units"]]
-red = ["cache.same", "draw.random", "draw.small", "even.Inter-Regular", "even.Inter-SemiBold", "even.small", "picture.even"]
+red = ["draw.random", "even.Inter-Regular", "even.Inter-SemiBold", "even.small"]
 
 [[plant]]
 name = "leave the working lists of a broken text with the caller"
@@ -214,7 +209,7 @@ name = "say that no listed pair ends in any glyph"
 file = "sfnt/layout.lu"
 within = "pub(pkg) fn concerned("
 edits = [["if g < f.glyphs { ends[g] = ends[g] | bit }", ""]]
-red = ["outside.Inter-Regular", "outside.Inter-SemiBold"]
+red = ["cache.same", "outside.Inter-Regular", "outside.Inter-SemiBold", "picture.inter.signs"]
 
 [[plant]]
 name = "take all characters past the direct table for missing"
@@ -395,3 +390,33 @@ red = ["cache.same", "draw.fuzz", "draw.random", "draw.scratch", "draw.small", "
        "picture.inter.signs", "picture.missing", "picture.mono.11.letters", "picture.mono.13.dark", "picture.mono.13.letters", "picture.mono.19",
        "picture.mono.22.letters", "picture.mono.26.letters", "picture.mono.signs", "picture.scripts", "picture.small.accents",
        "picture.small.parts"]
+
+[[plant]]
+name = "take a pair the wrong way round when laying out quickly"
+file = "draw.lu"
+within = "fn laid("
+edits = [["known * 128 + cp", "cp * 128 + known"]]
+red = ["cache.same", "draw.forged", "draw.fuzz", "draw.random", "draw.scratch", "picture.accent.row", "picture.clear", "picture.even",
+       "picture.inter.11.letters", "picture.inter.13.dark", "picture.inter.13.letters", "picture.inter.22.letters", "picture.inter.26.letters",
+       "picture.inter.signs", "picture.kerned", "picture.missing", "picture.small.letters", "picture.small.unfitted"]
+
+[[plant]]
+name = "take an accent for a letter when laying out quickly"
+file = "draw.lu"
+within = "fn laid("
+edits = [["if !q.plain[g] then return false", ""]]
+red = ["cache.same", "draw.fuzz", "draw.random", "draw.small", "picture.accents", "picture.small.accents", "picture.small.cells"]
+
+[[plant]]
+name = "leave an even digit at the left of its room when laying out quickly"
+file = "draw.lu"
+within = "fn laid("
+edits = [["x += sfnt.half(even - f.advance[g], 2)", "x += 0"]]
+red = ["cache.same", "draw.random", "draw.small", "picture.even"]
+
+[[plant]]
+name = "begin a single character at the cell's left edge"
+file = "draw.lu"
+within = "pub fn draw_cell("
+edits = [["let start = sfnt.half(256 * wide - far, 128)", "let start = far - far"]]
+red = ["cache.same", "draw.forged", "draw.random", "draw.small", "picture.cells.26", "picture.small.cells"]
