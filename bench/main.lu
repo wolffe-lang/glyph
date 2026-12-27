@@ -49,10 +49,16 @@ fn best(
 }
 
 // A screen of 2560 x 1440 pixels full of text at 13 pixels, over paper that is there: as lines, or cell by cell. The least of five turns, its
-// pictures kept from the turn before; or, `cold`, each turn with pictures to make.
-fn screen(mut dst: pigment.Bitmap, mut k: glyph.Book, face: int, cells: bool, cold: bool) -> int {
+// pictures kept from the turn before; or, `cold`, each turn with pictures to make. Where the area is empty, all is done but the pixels.
+fn screen(
+    mut dst: pigment.Bitmap,
+    all: pigment.Area,
+    mut k: glyph.Book,
+    face: int,
+    cells: bool,
+    cold: bool,
+) -> int {
     let ink = pigment.rgb(205, 214, 244)
-    let all = pigment.area(dst)
     let line = "The quick brown fox jumps over the lazy dog, twice; Report draft 7 (copy) of 2026-12-27.tar.gz && "
     var text = ""
     while glyph.measure(k, face, text) < 2560 { text = "{text}{line}" }
@@ -142,11 +148,18 @@ fn main() -> int {
     }
     let fixed = glyph.face(mut k, mono, 832)
     var dst = pigment.bitmap(2560, 1440, pigment.BGRX) else |_| { return 1 }
-    print("screen {screen(mut dst, mut k, face, false, false) / 1000} us, full of lines")
-    print(
-        "screen_cold {screen(mut dst, mut k, face, false, true) / 1000} us, and its pictures made",
-    )
-    print("cells {screen(mut dst, mut k, fixed, true, false) / 1000} us, a screen of a terminal")
+    let all = pigment.area(dst)
+    let none = pigment.clipped(all, pigment.rect(0, 0, 0, 0))
+    let warm = screen(mut dst, all, mut k, face, false, false)
+    let cold = screen(mut dst, all, mut k, face, false, true)
+    let cells = screen(mut dst, all, mut k, fixed, true, false)
+    let bare = screen(mut dst, none, mut k, face, false, false)
+    let bare_cells = screen(mut dst, none, mut k, fixed, true, false)
+    print("screen {warm / 1000} us, full of lines")
+    print("screen_cold {cold / 1000} us, and its pictures made")
+    print("screen_bare {bare / 1000} us, all but the pixels")
+    print("cells {cells / 1000} us, a screen of a terminal")
+    print("cells_bare {bare_cells / 1000} us, all but the pixels")
     pigment.end_bitmap(take dst)
     glyph.end_book(take k)
     if seen == 0 then 1 else 0

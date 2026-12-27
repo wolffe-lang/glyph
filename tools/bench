@@ -4,8 +4,8 @@
     python3 -I tools/bench [--font FILE] [--tree DIR] [--check]
 
 With --check, measuring names that hold other than plain letters may take at most LIMIT times as long as measuring as many plain ones in the
-same run: a list of 100,000 names is measured at once, and names come from everywhere. The limit is wide; it catches a search that
-came back, not a busy machine.
+same run: a list of 100,000 names is measured at once, and names come from everywhere. Drawing a screen of letters, all but the pixels, may take at most
+DRAWN times as long for each letter as measuring one. The limits are wide; they catch a search that came back, not a busy machine.
 """
 import argparse
 import re
@@ -17,6 +17,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / ".work" / "bench"
 LIMIT = 20
+DRAWN = 50
+# About how many letters: what `names` measures, and what is on a screen at 13 pixels, as lines and as cells.
+MEASURED, LETTERS = 2600000, {"screen_bare": 44000, "cells_bare": 26880}
 
 
 def main():
@@ -41,6 +44,8 @@ def main():
     took = {m[1]: int(m[2]) for m in re.finditer(r"(?m)^(\w+) (\d+) us", ran.stdout)}
     others = [x for x in took if x.startswith("names_")]
     slow = [f"{x} takes {took[x] / took['names']:.1f} times as long as plain names" for x in others if took[x] > LIMIT * took["names"]]
+    slow += [f"{x} takes {ratio:.0f} times as long for a letter as measuring it" for x, n in LETTERS.items()
+             if (ratio := took.get(x, 1 << 60) / n / (took["names"] / MEASURED)) > DRAWN]
     for x in slow:
         print("FAIL", x)
     print("RED" if slow or len(others) != 5 else "GREEN", f"speed: {len(others)} kinds of names within {LIMIT} times plain ones")
