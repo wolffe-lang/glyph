@@ -27,13 +27,17 @@ import lines as layout  # noqa: E402
 import make_fonts  # noqa: E402
 import pictures  # noqa: E402
 import reader  # noqa: E402
+import steps  # noqa: E402
 from said import errors  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / ".work" / "rows"
 SECONDS = 300
 FUZZ = 2000
-PROGRAMS = ("read", "lines", "drawing")
+PROGRAMS = ("read", "lines", "drawing", "counting")
+# The most instructions that a terminal's cell may take, all but its pixels, when its picture is there: the row `count.cell`. A screen has 26,880.
+# About an eighth more than it takes, on each kind of processor. It took 727 and 852 while every cell looked for its picture anew.
+STEPS = {"darwin": 560, "linux": 680}
 DRAWN_FUZZ = 300
 # The most memory that drawing may take, in MiB. The row `draw.steady` makes many times this much in pictures. The other two read a hundred
 # fonts and more into one book, which takes about half of what they may.
@@ -402,6 +406,8 @@ def rows():
     for name, said in recorded.items():
         asks = [f"font {name} {64 * reader.Font(fonts[name]).em}", f"kerned {spelled(''.join(letters))}", *(x.split(": ")[0] for x in said if x.startswith("shape"))]
         out[f"outside.{name}"] = ("lines", asks, False, said)
+    # On the release build only; tools/steps.py counts.
+    out["count.cell"] = ("counting", [], False, {})
     if set(recorded) != ship:
         raise SystemExit("FAIL tests/shaped.txt is not about the fonts that ship")
     return out, fonts
@@ -522,6 +528,15 @@ def main():
     ran = 0
     for name, (program, asks, small, by_hand) in table.items():
         if a.row and name not in a.row:
+            continue
+        if program == "counting":
+            if "native" in engines:
+                ran += 1
+                each = steps.steps(["./main.bin", str(ROOT / "fonts/jetbrains-mono/JetBrainsMono-Regular.ttf")], WORK / program) / 320
+                if each > STEPS[sys.platform]:
+                    failures.append(f"{name} native: a cell takes {each:.0f} instructions, more than {STEPS[sys.platform]}")
+                else:
+                    print(f"PASS {name} native a cell takes {each:.0f} instructions, at most {STEPS[sys.platform]}")
             continue
         (WORK / program / f"{name}.asks").write_text("\n".join(asks) + "\n")
         want = second_opinion(name, program, asks, fonts)

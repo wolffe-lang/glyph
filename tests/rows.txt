@@ -89,3 +89,4 @@ draw.forged
 draw.fuzz
 draw.large
 draw.scratch
+count.cell
