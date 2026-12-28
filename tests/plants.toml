@@ -432,6 +432,41 @@ within = "pub(pkg) fn placed("
 edits = [["k.faces[face].even >= 0 && is_digit(cp) || ", ""]]
 red = ["even.accents"]
 
+[[plant]]
+name = "look for the picture of a noted cell all over again"
+file = "draw.lu"
+within = "pub fn draw_cell("
+edits = [["if known >= 0 && known < k", "if known >= 1 << 40 && known < k"]]
+red = ["count.cell"]
+
+[[plant]]
+name = "draw a noted cell a pixel too far right"
+file = "draw.lu"
+within = "pub fn draw_cell("
+edits = [["x + k.shelf.cells[known + 1]", "x + 1 + k.shelf.cells[known + 1]"]]
+red = ["cache.same", "cells.again", "draw.random", "picture.cells.styles"]
+
+[[plant]]
+name = "take a noted cell in dark ink for one in light"
+file = "shelf.lu"
+within = "fn cell_at("
+edits = [["+ 2 * light", "+ 2 * (light - light)"]]
+red = ["cells.again"]
+
+[[plant]]
+name = "take a noted cell of one face for another's"
+file = "shelf.lu"
+within = "fn cell_at("
+edits = [["ASCII * face", "ASCII * (face - face)"]]
+red = ["cache.same", "cells.again", "draw.forged", "draw.random", "picture.cells.styles"]
+
+[[plant]]
+name = "take a noted cell of one column for one of two"
+file = "draw.lu"
+within = "pub fn draw_cell("
+edits = [["cluster.len == 1 && columns == 1 then", "cluster.len == 1 then"]]
+red = ["cells.again"]
+
 # The woven fonts of tools/fuzz must find these by themselves: none of them needs a font that was forged for it.
 
 [[plant]]
