@@ -48,7 +48,7 @@ fn best(
     least
 }
 
-// A screen of 2560 x 1440 pixels full of text at 13 pixels, over paper that is there: as lines, or cell by cell. The least of five turns, its
+// A screen of 2560 x 1440 pixels full of text at 13 pixels, and its paper: as lines, or cell by cell. The least of five turns, its
 // pictures kept from the turn before; or, `cold`, each turn with pictures to make. Where the area is empty, all is done but the pixels.
 fn screen(
     mut dst: pigment.Bitmap,
@@ -72,6 +72,7 @@ fn screen(
             glyph.set_room(mut k, 2097152)
         }
         let t = time.monotonic_ns()
+        pigment.fill(mut dst, all, pigment.rect(0, 0, 2560, 1440), pigment.rgb(30, 30, 46))
         if cells {
             for row in 0..1440 / size.high {
                 for i in 0..2560 / size.wide {
@@ -98,6 +99,19 @@ fn screen(
         }
         let took = time.monotonic_ns() - t
         if (turn > 0 || cold) && (least < 0 || took < least) { least = took }
+    }
+    least
+}
+
+// The paper of such a screen alone.
+fn paper(mut dst: pigment.Bitmap) -> int {
+    let all = pigment.area(dst)
+    var least: int = -1
+    for turn in 0..5 {
+        let t = time.monotonic_ns()
+        pigment.fill(mut dst, all, pigment.rect(0, 0, 2560, 1440), pigment.rgb(30, 30, 46))
+        let took = time.monotonic_ns() - t
+        if least < 0 || took < least { least = took }
     }
     least
 }
@@ -155,10 +169,12 @@ fn main() -> int {
     let cells = screen(mut dst, all, mut k, fixed, true, false)
     let bare = screen(mut dst, none, mut k, face, false, false)
     let bare_cells = screen(mut dst, none, mut k, fixed, true, false)
-    print("screen {warm / 1000} us, full of lines")
+    let blank = paper(mut dst)
+    print("paper {blank / 1000} us, of a whole screen")
+    print("screen {warm / 1000} us, its paper and lines all over it")
     print("screen_cold {cold / 1000} us, and its pictures made")
     print("screen_bare {bare / 1000} us, all but the pixels")
-    print("cells {cells / 1000} us, a screen of a terminal")
+    print("cells {cells / 1000} us, a screen of a terminal and its paper")
     print("cells_bare {bare_cells / 1000} us, all but the pixels")
     pigment.end_bitmap(take dst)
     glyph.end_book(take k)
