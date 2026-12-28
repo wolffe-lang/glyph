@@ -1,5 +1,5 @@
-//! How long the calls take with a real font: `main FONT`. Each line is the best of five, in microseconds. A busy machine only ever makes
-//! one slower.
+//! How long the calls take with a real font: `main FONT FIXED`. Each line is the best of five, in microseconds. A busy machine only ever makes
+//! one slower. With a third argument each line is the mean of that many milliseconds' work instead, for a system whose clock moves in steps.
 
 use glyph
 use pigment
@@ -8,112 +8,131 @@ use std.time
 
 const NAMES: int = 100000
 
-fn best(
-    kind: int,
+// All that a turn needs, made before the clock is read.
+struct Ready {
     b: List[byte],
-    mut k: glyph.Book,
-    face: int,
     names: List[str],
-    mut seen: int,
-) -> int {
-    var least: int = -1
-    for turn in 0..5 {
-        let t = time.monotonic_ns()
-        region work {
-            match kind {
-                0 => {
-                    var one = glyph.book()
-                    let font = glyph.read_font(mut one, take copy b) else -1
-                    seen += font
-                },
-                1 => {
-                    for i in 0..NAMES { seen += glyph.measure(k, face, names[i % names.len]) }
-                },
-                2 => {
-                    for i in 0..50 {
-                        seen += glyph.shorten(k, face, names[i], 90, glyph.MIDDLE).len
-                    }
-                },
-                3 => {
-                    for i in 0..50 { seen += glyph.caret_at(k, face, names[i], 20) }
-                },
-                _ => {
-                    seen += glyph.lines(k, face, names[0], 60, 0).len
-                },
-            }
-        }
-        let took = time.monotonic_ns() - t
-        if least < 0 || took < least { least = took }
-    }
-    least
+    // A line wider than the screen, and the letters of its cells.
+    text: str,
+    line: str,
+    face: int,
+    fixed: int,
+    all: pigment.Area,
+    none: pigment.Area,
 }
 
-// A screen of 2560 x 1440 pixels full of text at 13 pixels, and its paper: as lines, or cell by cell. The least of five turns, its
-// pictures kept from the turn before; or, `cold`, each turn with pictures to make. Where the area is empty, all is done but the pixels.
-fn screen(
-    mut dst: pigment.Bitmap,
-    all: pigment.Area,
-    mut k: glyph.Book,
-    face: int,
-    cells: bool,
-    cold: bool,
-) -> int {
+fn put_paper(mut dst: pigment.Bitmap, a: pigment.Area) {
+    pigment.fill(mut dst, a, pigment.rect(0, 0, 2560, 1440), pigment.rgb(30, 30, 46))
+}
+
+// A screen of 2560 x 1440 pixels at 13 pixels full of lines, and its paper.
+fn put_lines(mut dst: pigment.Bitmap, a: pigment.Area, mut k: glyph.Book, face: int, text: str) {
     let ink = pigment.rgb(205, 214, 244)
-    let line = "The quick brown fox jumps over the lazy dog, twice; Report draft 7 (copy) of 2026-12-27.tar.gz && "
-    var text = ""
-    while glyph.measure(k, face, text) < 2560 { text = "{text}{line}" }
-    let size = glyph.cells(k, face)
     let high = glyph.line_height(k, face)
     let up = glyph.ascent(k, face)
-    var least: int = -1
-    for turn in 0..6 {
-        if cold {
-            glyph.set_room(mut k, 0)
-            glyph.set_room(mut k, 2097152)
-        }
-        let t = time.monotonic_ns()
-        pigment.fill(mut dst, all, pigment.rect(0, 0, 2560, 1440), pigment.rgb(30, 30, 46))
-        if cells {
-            for row in 0..1440 / size.high {
-                for i in 0..2560 / size.wide {
-                    let at = (row * 7 + i) % line.len
-                    let c = line[at..at + 1]
-                    glyph.draw_cell(
-                        mut dst,
-                        all,
-                        i * size.wide,
-                        row * size.high,
-                        mut k,
-                        face,
-                        c,
-                        1,
-                        ink,
-                    )
-                }
-            }
-        } else {
-            for row in 0..1440 / high {
-                let r = glyph.draw(mut dst, all, 0, row * high + up, mut k, face, text, ink)
-                assert(r.w > 0)
-            }
-        }
-        let took = time.monotonic_ns() - t
-        if (turn > 0 || cold) && (least < 0 || took < least) { least = took }
+    put_paper(mut dst, a)
+    for row in 0..1440 / high {
+        let r = glyph.draw(mut dst, a, 0, row * high + up, mut k, face, text, ink)
+        assert(r.w > 0)
     }
-    least
 }
 
-// The paper of such a screen alone.
-fn paper(mut dst: pigment.Bitmap) -> int {
-    let all = pigment.area(dst)
+// The same screen as a terminal's, cell by cell.
+fn put_cells(mut dst: pigment.Bitmap, a: pigment.Area, mut k: glyph.Book, face: int, line: str) {
+    let ink = pigment.rgb(205, 214, 244)
+    let size = glyph.cells(k, face)
+    put_paper(mut dst, a)
+    for row in 0..1440 / size.high {
+        for i in 0..2560 / size.wide {
+            let at = (row * 7 + i) % line.len
+            let c = line[at..at + 1]
+            glyph.draw_cell(mut dst, a, i * size.wide, row * size.high, mut k, face, c, 1, ink)
+        }
+    }
+}
+
+// One turn of what is timed. Where the area is empty, all is done but the pixels.
+fn turn(what: str, r: Ready, mut dst: pigment.Bitmap, mut k: glyph.Book, mut seen: int) {
+    match what {
+        "paper" => put_paper(mut dst, r.all),
+        "screen" => put_lines(mut dst, r.all, mut k, r.face, r.text),
+        "screen_cold" => {
+            glyph.set_room(mut k, 0)
+            glyph.set_room(mut k, 2097152)
+            put_lines(mut dst, r.all, mut k, r.face, r.text)
+        },
+        "screen_bare" => put_lines(mut dst, r.none, mut k, r.face, r.text),
+        "cells" => put_cells(mut dst, r.all, mut k, r.fixed, r.line),
+        "cells_bare" => put_cells(mut dst, r.none, mut k, r.fixed, r.line),
+        _ => {
+            region work { seen += small(what, r, k) }
+        },
+    }
+}
+
+// The turns that draw nothing and leave nothing.
+fn small(what: str, r: Ready, k: glyph.Book) -> int {
+    var sum: int = 0
+    match what {
+        "open" => {
+            var one = glyph.book()
+            sum += glyph.read_font(mut one, take copy r.b) else -1
+        },
+        "names" => {
+            for i in 0..NAMES { sum += glyph.measure(k, r.face, r.names[i % r.names.len]) }
+        },
+        "shorten" => {
+            for i in 0..50 { sum += glyph.shorten(k, r.face, r.names[i], 90, glyph.MIDDLE).len }
+        },
+        "caret" => {
+            for i in 0..50 { sum += glyph.caret_at(k, r.face, r.names[i], 20) }
+        },
+        _ => {
+            sum += glyph.lines(k, r.face, r.names[0], 60, 0).len
+        },
+    }
+    sum
+}
+
+// The least of five turns, in microseconds, after one that is not counted.
+fn best(what: str, r: Ready, mut dst: pigment.Bitmap, mut k: glyph.Book, mut seen: int) -> int {
     var least: int = -1
-    for turn in 0..5 {
+    turn(what, r, mut dst, mut k, mut seen)
+    for i in 0..5 {
         let t = time.monotonic_ns()
-        pigment.fill(mut dst, all, pigment.rect(0, 0, 2560, 1440), pigment.rgb(30, 30, 46))
+        turn(what, r, mut dst, mut k, mut seen)
         let took = time.monotonic_ns() - t
         if least < 0 || took < least { least = took }
     }
-    least
+    least / 1000
+}
+
+// The clock at the moment it moves. A coarse one shows the same time for a while.
+fn edge() -> int {
+    let from = time.monotonic_ns()
+    var t = from
+    while t == from { t = time.monotonic_ns() }
+    t
+}
+
+// The mean of as many turns as fill `ms` milliseconds, for a clock too coarse to time one: it is read only before the first and after the
+// last. The count is found by trying. Where the clock moves in steps, the mean can be too small by at most a step over the whole time.
+fn mean(what: str, ms: int, r: Ready, mut dst: pigment.Bitmap, mut k: glyph.Book, mut seen: int) {
+    let want = ms * 1000000
+    var n: int = 1
+    var took: int = 0
+    turn(what, r, mut dst, mut k, mut seen)
+    while took < want {
+        if took > 0 {
+            n = if took * 8 < want then n * 8 else n * want / took * 11 / 10 + 1
+        } else {
+            n = n * 4
+        }
+        let t = edge()
+        for i in 0..n { turn(what, r, mut dst, mut k, mut seen) }
+        took = time.monotonic_ns() - t
+    }
+    print("{what} {took / n / 1000} us, the mean of {n} in {took / 1000000} ms")
 }
 
 fn main() -> int {
@@ -124,20 +143,55 @@ fn main() -> int {
         print("FAIL the font cannot be used")
         return 1
     }
+    let mono = glyph.open_font(mut k, args[1]) else |_| {
+        print("FAIL the second font cannot be used")
+        return 1
+    }
     let face = glyph.face(mut k, font, 832)
+    let fixed = glyph.face(mut k, mono, 832)
     let even = glyph.even_digits(mut k, face)
+    var dst = pigment.bitmap(2560, 1440, pigment.BGRX) else |_| { return 1 }
+    let all = pigment.area(dst)
+    let line = "The quick brown fox jumps over the lazy dog, twice; Report draft 7 (copy) of 2026-12-27.tar.gz && "
+    var text = ""
+    while glyph.measure(k, face, text) < 2560 { text = "{text}{line}" }
     var names = List[str]()
     for i in 0..1000 { (mut names).push("Report {i} to AVA (copy).pdf") }
+    var r = Ready {
+        b: b,
+        names: copy names,
+        text: text,
+        line: line,
+        face: face,
+        fixed: fixed,
+        all: copy all,
+        none: pigment.clipped(all, pigment.rect(0, 0, 0, 0)),
+    }
     var seen: int = 0
-    let open = best(0, b, mut k, face, names, mut seen)
-    let all = best(1, b, mut k, face, names, mut seen)
-    let evened = best(1, b, mut k, even, names, mut seen)
-    let short = best(2, b, mut k, face, names, mut seen)
-    let carets = best(3, b, mut k, face, names, mut seen)
-    let broken = best(4, b, mut k, face, names, mut seen)
-    print("open {open / 1000} us")
-    print("names {all / 1000} us, for {NAMES} of about 26 characters")
-    print("names_even {evened / 1000} us, the same with even digits")
+    if args.len > 2 {
+        // For a clock too coarse to time one turn: `main FONT FIXED MILLISECONDS`.
+        let ms = args[2].to_int() else 4000
+        mean("paper", ms, r, mut dst, mut k, mut seen)
+        mean("cells", ms, r, mut dst, mut k, mut seen)
+        mean("cells_bare", ms, r, mut dst, mut k, mut seen)
+        mean("screen", ms, r, mut dst, mut k, mut seen)
+        mean("screen_bare", ms, r, mut dst, mut k, mut seen)
+        mean("screen_cold", ms, r, mut dst, mut k, mut seen)
+        mean("open", ms, r, mut dst, mut k, mut seen)
+        mean("names", ms, r, mut dst, mut k, mut seen)
+        mean("shorten", ms, r, mut dst, mut k, mut seen)
+        pigment.end_bitmap(take dst)
+        glyph.end_book(take k)
+        return if seen == 0 then 1 else 0
+    }
+    let open = best("open", r, mut dst, mut k, mut seen)
+    let measured = best("names", r, mut dst, mut k, mut seen)
+    r.face = even
+    let evened = best("names", r, mut dst, mut k, mut seen)
+    r.face = face
+    print("open {open} us")
+    print("names {measured} us, for {NAMES} of about 26 characters")
+    print("names_even {evened} us, the same with even digits")
     // Names as other systems write them: one letter that is not plain, accents that stand by themselves, no plain letter, and none that
     // the font has.
     let kinds = ["one", "accents", "cyrillic", "missing"]
@@ -150,32 +204,29 @@ fn main() -> int {
     for i in 0..4 {
         var other = List[str]()
         for n in 0..1000 { (mut other).push("{n} {texts[i]}") }
-        let took = best(1, b, mut k, face, other, mut seen)
-        print("names_{kinds[i]} {took / 1000} us, for as many, such as {texts[i]}")
+        r.names = other
+        let took = best("names", r, mut dst, mut k, mut seen)
+        print("names_{kinds[i]} {took} us, for as many, such as {texts[i]}")
     }
-    print("shorten {short / 1000} us, for 50 names in the middle")
-    print("caret {carets / 1000} us, for 50 names")
-    print("lines {broken / 1000} us, for one name in three lines")
-    let mono = glyph.open_font(mut k, args[1]) else |_| {
-        print("FAIL the second font cannot be used")
-        return 1
-    }
-    let fixed = glyph.face(mut k, mono, 832)
-    var dst = pigment.bitmap(2560, 1440, pigment.BGRX) else |_| { return 1 }
-    let all = pigment.area(dst)
-    let none = pigment.clipped(all, pigment.rect(0, 0, 0, 0))
-    let warm = screen(mut dst, all, mut k, face, false, false)
-    let cold = screen(mut dst, all, mut k, face, false, true)
-    let cells = screen(mut dst, all, mut k, fixed, true, false)
-    let bare = screen(mut dst, none, mut k, face, false, false)
-    let bare_cells = screen(mut dst, none, mut k, fixed, true, false)
-    let blank = paper(mut dst)
-    print("paper {blank / 1000} us, of a whole screen")
-    print("screen {warm / 1000} us, its paper and lines all over it")
-    print("screen_cold {cold / 1000} us, and its pictures made")
-    print("screen_bare {bare / 1000} us, all but the pixels")
-    print("cells {cells / 1000} us, a screen of a terminal and its paper")
-    print("cells_bare {bare_cells / 1000} us, all but the pixels")
+    r.names = names
+    let short = best("shorten", r, mut dst, mut k, mut seen)
+    let carets = best("caret", r, mut dst, mut k, mut seen)
+    let broken = best("lines", r, mut dst, mut k, mut seen)
+    print("shorten {short} us, for 50 names in the middle")
+    print("caret {carets} us, for 50 names")
+    print("lines {broken} us, for one name in three lines")
+    let blank = best("paper", r, mut dst, mut k, mut seen)
+    let warm = best("screen", r, mut dst, mut k, mut seen)
+    let cold = best("screen_cold", r, mut dst, mut k, mut seen)
+    let bare = best("screen_bare", r, mut dst, mut k, mut seen)
+    let cells = best("cells", r, mut dst, mut k, mut seen)
+    let bare_cells = best("cells_bare", r, mut dst, mut k, mut seen)
+    print("paper {blank} us, of a whole screen")
+    print("screen {warm} us, its paper and lines all over it")
+    print("screen_cold {cold} us, and its pictures made")
+    print("screen_bare {bare} us, all but the pixels")
+    print("cells {cells} us, a screen of a terminal and its paper")
+    print("cells_bare {bare_cells} us, all but the pixels")
     pigment.end_bitmap(take dst)
     glyph.end_book(take k)
     if seen == 0 then 1 else 0

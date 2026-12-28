@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """How long the calls take: for a look, or with --check as a gate on what does not depend on the machine.
 
-    python3 -I tools/bench [--font FILE] [--tree DIR] [--check]
+    python3 -I tools/bench [--font FILE] [--tree DIR] [--check | --mean MILLISECONDS]
+
+With --mean each figure is the mean of that long a run and not the least of five turns: for a clock that moves in steps.
 
 With --check, measuring names that hold other than plain letters may take at most LIMIT times as long as measuring as many plain ones in the
 same run: a list of 100,000 names is measured at once, and names come from everywhere. Drawing a screen of letters, all but the pixels, may take at most
@@ -27,6 +29,7 @@ def main():
     p.add_argument("--font", type=Path, default=ROOT / "fonts/inter/Inter-Regular.ttf")
     p.add_argument("--tree", type=Path, default=ROOT)
     p.add_argument("--check", action="store_true")
+    p.add_argument("--mean", type=int)
     a = p.parse_args()
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir(parents=True)
@@ -37,7 +40,7 @@ def main():
     if got.returncode != 0:
         print(got.stdout + got.stderr)
         return 1
-    ran = subprocess.run(["./main.bin", a.font.resolve(), ROOT / "fonts/jetbrains-mono/JetBrainsMono-Regular.ttf"], cwd=WORK, capture_output=True, text=True)
+    ran = subprocess.run(["./main.bin", a.font.resolve(), ROOT / "fonts/jetbrains-mono/JetBrainsMono-Regular.ttf", *([str(a.mean)] if a.mean else [])], cwd=WORK, capture_output=True, text=True)
     print(ran.stdout, end="")
     if ran.returncode != 0 or not a.check:
         return ran.returncode
