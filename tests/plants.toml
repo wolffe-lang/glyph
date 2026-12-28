@@ -43,7 +43,7 @@ name = "round a half down"
 file = "sfnt/font.lu"
 within = "pub(pkg) fn half("
 edits = [["let over = 2 * n + d", "let over = 2 * n + d - 1"]]
-red = ["cache.*", "cut", "cut.small", "draw.*", "even.Inter-Regular", "even.Inter-SemiBold", "fuzz", "fuzz.small", "line.JetBrainsMono-Bold",
+red = ["cache.*", "cells.again", "cut", "cut.small", "draw.*", "even.Inter-Regular", "even.Inter-SemiBold", "fuzz", "fuzz.small", "line.JetBrainsMono-Bold",
        "line.JetBrainsMono-BoldItalic", "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.random", "line.small", "line.text",
        "picture.accent.row", "picture.accents", "picture.cells.13", "picture.cells.26", "picture.clear", "picture.cut", "picture.even",
        "picture.faded", "picture.inter.11.letters", "picture.inter.13.dark", "picture.inter.13.letters", "picture.inter.19",
@@ -56,7 +56,7 @@ name = "take a place in the list of characters from the wrong start"
 file = "sfnt/font.lu"
 within = "fn segments("
 edits = [["here + far)", "here + far + 2)"]]
-red = ["cache.*", "cmap", "cut", "cut.small", "draw.forged", "draw.fuzz", "draw.large", "draw.random", "draw.scratch", "draw.small",
+red = ["cache.*", "cells.again", "cmap", "cut", "cut.small", "draw.forged", "draw.fuzz", "draw.large", "draw.random", "draw.scratch", "draw.small",
        "even.accents", "even.small", "fuzz", "fuzz.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text",
        "picture.small.accents", "picture.small.cells", "picture.small.letters", "picture.small.missing", "picture.small.unfitted", "width",
        "width.small"]
@@ -227,7 +227,7 @@ name = "draw a glyph upside down"
 file = "shelf.lu"
 within = "fn picture("
 edits = [["r.y[i] = 0 - fit(s, sfnt.half(2 * r.y[i] * size, f.em))", "r.y[i] = fit(s, sfnt.half(2 * r.y[i] * size, f.em))"]]
-red = ["cache.*", "draw.*", "picture.accent.row", "picture.accents", "picture.cells.13", "picture.cells.26", "picture.cells.styles",
+red = ["cache.*", "cells.again", "draw.*", "picture.accent.row", "picture.accents", "picture.cells.13", "picture.cells.26", "picture.cells.styles",
        "picture.clear", "picture.cut", "picture.even", "picture.faded", "picture.inter.11.letters", "picture.inter.13.dark",
        "picture.inter.13.letters", "picture.inter.19", "picture.inter.22.letters", "picture.inter.26.letters", "picture.inter.signs",
        "picture.kerned", "picture.missing", "picture.mono.11.letters", "picture.mono.13.dark", "picture.mono.13.letters", "picture.mono.19",
@@ -258,7 +258,7 @@ name = "strengthen dark ink too"
 file = "draw.lu"
 within = "fn is_light("
 edits = [[">= 32768 * (w >> 24)", ">= 0 * (w >> 24)"]]
-red = ["cache.*", "draw.forged", "draw.large", "draw.random", "draw.scratch", "draw.small", "draw.steady", "picture.cut", "picture.even",
+red = ["cache.*", "cells.again", "draw.forged", "draw.large", "draw.random", "draw.scratch", "draw.small", "draw.steady", "picture.cut", "picture.even",
        "picture.faded", "picture.inter.11.letters", "picture.inter.13.letters", "picture.inter.22.letters", "picture.inter.26.letters",
        "picture.inter.signs", "picture.kerned", "picture.missing", "picture.mono.11.letters", "picture.mono.13.letters",
        "picture.mono.22.letters", "picture.mono.26.letters", "picture.mono.signs", "picture.small.letters", "picture.small.missing",
@@ -279,7 +279,7 @@ name = "keep one picture for dark and light ink"
 file = "shelf.lu"
 within = "fn place_of("
 edits = [["% GROUP * WAYS + way", "% GROUP * WAYS + way - way % 2"]]
-red = ["cache.same"]
+red = ["cache.same", "cells.again"]
 
 [[plant]]
 name = "look whether a picture fits after it is added"
@@ -423,7 +423,7 @@ name = "begin a single character at the cell's left edge"
 file = "draw.lu"
 within = "pub fn draw_cell("
 edits = [["let start = sfnt.half(256 * wide - far, 128)", "let start = far - far"]]
-red = ["cache.same", "draw.forged", "draw.random", "draw.small", "picture.cells.26", "picture.small.cells"]
+red = ["cache.same", "cells.again", "draw.forged", "draw.random", "draw.small", "picture.cells.26", "picture.small.cells"]
 
 [[plant]]
 name = "take an even digit for the accent that the font calls it"

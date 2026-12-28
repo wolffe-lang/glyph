@@ -78,7 +78,7 @@ fn is_wide(cp: int) -> bool {
     cp >= 0x1100 && cp <= 0x115f || cp >= 0x2e80 && cp <= 0xffdc || cp >= 0x1f300
 }
 
-// Draw a text into cells, one or two for each cluster.
+// Draw a text into cells, one or two for each cluster; two for each if `wide`.
 fn put_cells(
     mut b: pigment.Bitmap,
     a: pigment.Area,
@@ -87,6 +87,7 @@ fn put_cells(
     mut k: glyph.Book,
     face: int,
     s: str,
+    wide: bool,
     ink: pigment.Color,
 ) {
     let size = glyph.cells(k, face)
@@ -96,7 +97,7 @@ fn put_cells(
         let next = glyph.next_cluster(s, i)
         var columns: int = 0
         for ch in s[i..next].chars() {
-            if columns == 0 { columns = if is_wide(ch as int) then 2 else 1 }
+            if columns == 0 { columns = if wide || is_wide(ch as int) then 2 else 1 }
         }
         glyph.draw_cell(mut b, a, at, y, mut k, face, s[i..next], columns, ink)
         at += columns * size.wide
@@ -188,9 +189,19 @@ fn main() -> int {
                 )
                 print("drew {r.x} {r.y} {r.w} {r.h}")
             },
-            "cells" => {
+            "cells" | "wide" => {
                 let w = words_of(rest, 2)
-                put_cells(mut b, a, number(w[0]), number(w[1]), mut k, face, plain(w[2]), ink)
+                put_cells(
+                    mut b,
+                    a,
+                    number(w[0]),
+                    number(w[1]),
+                    mut k,
+                    face,
+                    plain(w[2]),
+                    word == "wide",
+                    ink,
+                )
             },
             "room" => glyph.set_room(mut k, number(rest)),
             "stats" => {

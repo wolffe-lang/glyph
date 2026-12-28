@@ -337,11 +337,11 @@ def draw(scene, fonts, plain, said=None, shelf=None):
             c.text(p, int(x), int(base), plain(text), ink)
             box = [f(t[k] for t in c.touched) for k, f in enumerate((min, min, max, max))] if c.touched else [0, 0, 0, 0]
             said.append(f"drew {box[0]} {box[1]} {box[2] - box[0]} {box[3] - box[1]}")
-        elif word == "cells":
+        elif word in ("cells", "wide"):
             x, y, text = rest.split(" ", 2)
             at = int(x)
             for cluster in clusters(plain(text)):
-                columns = 2 if 0x1100 <= ord(cluster[0]) <= 0x115F or 0x2E80 <= ord(cluster[0]) <= 0xFFDC or ord(cluster[0]) >= 0x1F300 else 1
+                columns = 2 if word == "wide" or 0x1100 <= ord(cluster[0]) <= 0x115F or 0x2E80 <= ord(cluster[0]) <= 0xFFDC or ord(cluster[0]) >= 0x1F300 else 1
                 c.cell(p, at, int(y), columns, cluster, ink)
                 at += columns * p.wide
         elif word == "room":

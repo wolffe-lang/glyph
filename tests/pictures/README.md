@@ -12,6 +12,7 @@ change. `tools/make-pictures --png DIR` enlarges them to look at, which somebody
 | `area X Y W H` | draw only there; positions still count from the picture's corner |
 | `text X BASE T` | a line, its baseline the upper edge of row BASE |
 | `cells X Y T` | a terminal's cells, one or two for each cluster |
+| `wide X Y T` | the same with two for each cluster |
 | `room N`, `stats` | how many bytes of pictures to keep; how many are kept, their bytes, how many were made and dropped, and how many glyphs are bad |
 | `again N X BASE T` | a line once, and N times more in scratch memory: how much the calls leave there |
 | `inside N X BASE T`, `many N X BASE T` | the same without asking; a line N times, in no scratch memory |
