@@ -71,6 +71,31 @@ fn is_light(ink: pigment.Color) -> bool {
     255 * (54 * (w >> 16 & 255) + 183 * (w >> 8 & 255) + 19 * (w & 255)) >= 32768 * (w >> 24)
 }
 
+// Put a kept picture on the bitmap whose glyph begins at x, y. It is now the one used last.
+fn put_kept(
+    mut dst: pigment.Bitmap,
+    a: pigment.Area,
+    x: int,
+    y: int,
+    mut s: Shelf,
+    i: int,
+    ink: pigment.Color,
+    mut t: Touched,
+) {
+    if s.newest != i {
+        unlink(mut s, i)
+        link(mut s, i)
+    }
+    let left = x + s.pictures[i].left
+    let top = y + s.pictures[i].top
+    let wide = s.pictures[i].wide
+    let high = s.pictures[i].high
+    if wide > 0 {
+        pigment.stamp(mut dst, a, left, top, s.pictures[i].m, pigment.rect(0, 0, wide, high), ink)
+        touch(mut t, left, top, wide, high)
+    }
+}
+
 // Put a glyph on the bitmap, made in one way, with its beginning at x, y. False if it has no picture.
 fn put_glyph(
     mut dst: pigment.Bitmap,
@@ -88,12 +113,7 @@ fn put_glyph(
     let spot = place_of(mut k.shelf, face, k.fonts[c.font].glyphs, g, way)
     var i = k.shelf.places[spot]
     if i == MISSING then return false
-    if i >= 0 {
-        if k.shelf.newest != i {
-            unlink(mut k.shelf, i)
-            link(mut k.shelf, i)
-        }
-    } else {
+    if i < 0 {
         let size = cells(k, face)
         let p = picture(k.fonts[c.font], c.size, g, way, size, mut k.shelf.path) else |e| {
             match e {
@@ -125,22 +145,7 @@ fn put_glyph(
         }
         i = keep_picture(mut k.shelf, spot, take p)
     }
-    let left = x + k.shelf.pictures[i].left
-    let top = y + k.shelf.pictures[i].top
-    let wide = k.shelf.pictures[i].wide
-    let high = k.shelf.pictures[i].high
-    if wide > 0 {
-        pigment.stamp(
-            mut dst,
-            a,
-            left,
-            top,
-            k.shelf.pictures[i].m,
-            pigment.rect(0, 0, wide, high),
-            ink,
-        )
-        touch(mut t, left, top, wide, high)
-    }
+    put_kept(mut dst, a, x, y, mut k.shelf, i, ink, mut t)
     true
 }
 
@@ -366,12 +371,30 @@ pub fn draw_cell(
     let wide = columns * size.wide
     let within = pigment.clipped(a, pigment.rect(x, y, wide, size.high))
     var t = Touched { left: 0, top: 0, right: 0, bottom: 0 }
+    let light = if is_light(ink) then 1 else 0
+    // One character by itself, as most cells are, is looked up at once if it was drawn before.
+    let known = if cluster.len == 1 && columns == 1 then cell_at(face, first, light) else -1
+    if known >= 0 && known < k.shelf.cells.len && k.shelf.cells[known] >= 0 {
+        let i = k.shelf.places[k.shelf.cells[known]]
+        if i >= 0 {
+            put_kept(
+                mut dst,
+                within,
+                x + k.shelf.cells[known + 1],
+                y + size.base,
+                mut k.shelf,
+                i,
+                ink,
+                mut t,
+            )
+            return
+        }
+    }
     let g = if first < DIRECT {
         k.quick[c.font].glyph[first]
     } else {
         glyph_of(k.fonts[c.font], first)
     }
-    let light = if is_light(ink) then 1 else 0
     let whole = 2 * (STRETCHED + columns - 1) + light
     if g > 0 && first >= 0x2591 && first <= 0x2593 {
         let shade = k.fonts[c.font].glyphs + first - 0x2591
@@ -383,12 +406,19 @@ pub fn draw_cell(
         k.fonts[c.font].ascent > k.fonts[c.font].descent {
         if put_glyph(mut dst, within, x, y, mut k, face, g, whole, ink, mut t) then return
     } else if cluster.len == 1 && c.even < 0 && k.quick[c.font].plain[g] {
-        // One character by itself, as most cells are. It begins where a line of it does.
+        // It begins where a line of it does.
         let far = at(scale_of(k.fonts[c.font], c.size), k.fonts[c.font].advance[g])
         let start = sfnt.half(256 * wide - far, 128)
         let right = quarter_below(start)
         let way = 2 * (start - 4 * right) + light
-        if g > 0 && put_glyph(mut dst, within, x + right, y + size.base, mut k, face, g, way, ink, mut t) then return
+        if g > 0 &&
+            put_glyph(mut dst, within, x + right, y + size.base, mut k, face, g, way, ink, mut t) {
+            if known >= 0 {
+                let place = place_of(mut k.shelf, face, k.fonts[c.font].glyphs, g, way)
+                note_cell(mut k.shelf, known, place, right)
+            }
+            return
+        }
     } else {
         let units = units_of(k.fonts[c.font], k.quick[c.font], c.even, cluster)
         let start = sfnt.half(256 * wide - at(scale_of(k.fonts[c.font], c.size), units), 128)

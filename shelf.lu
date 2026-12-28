@@ -15,6 +15,9 @@ const GROUP: int = 64
 // The shades U+2591 to U+2593 are kept as if they were glyphs after the font's last.
 const SHADES: int = 3
 
+// The characters of one byte, which most of a terminal's cells hold.
+const ASCII: int = 128
+
 // What a place says of a glyph besides the number of its picture: not made yet, and drawn as missing.
 const UNMADE: int = -1
 
@@ -49,6 +52,9 @@ struct Shelf {
     first: List[int],
     groups: List[int],
     places: List[int],
+    // For each face and each character below ASCII, in dark and in light ink, what a cell of one column needs to be drawn again: the character's
+    // place in `places`, and how many pixels right of the cell's edge its glyph begins. -1 and 0 until it is drawn. A place never moves.
+    cells: List[int],
     path: pigment.Path,
     // The line being drawn: its glyphs and their places in units.
     line: List[int],
@@ -74,6 +80,7 @@ fn shelf(room: int) -> Shelf {
         first: List[int](),
         groups: List[int](),
         places: List[int](),
+        cells: List[int](),
         path: pigment.path(),
         line: List[int](),
         line_x: List[int](),
@@ -99,6 +106,20 @@ fn place_of(mut s: Shelf, face: int, glyphs: int, g: int, way: int) -> int {
         for i in 0..GROUP * WAYS { (mut s.places).push(UNMADE) }
     }
     s.groups[group] + g % GROUP * WAYS + way
+}
+
+// Where `cells` tells of a character.
+fn cell_at(face: int, ch: int, light: int) -> int {
+    4 * (ASCII * face + ch) + 2 * light
+}
+
+fn note_cell(mut s: Shelf, at: int, place: int, right: int) {
+    while s.cells.len < at + 2 {
+        (mut s.cells).push(-1)
+        (mut s.cells).push(0)
+    }
+    s.cells[at] = place
+    s.cells[at + 1] = right
 }
 
 // Take a picture out of the order of use.

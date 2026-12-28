@@ -291,8 +291,8 @@ red = ["cache.*", "draw.random", "draw.small"]
 [[plant]]
 name = "do not note that a picture is used again"
 file = "draw.lu"
-within = "fn put_glyph("
-edits = [["if k.shelf.newest != i {", "if false {"]]
+within = "fn put_kept("
+edits = [["if s.newest != i {", "if false {"]]
 red = ["cache.*", "draw.random"]
 
 [[plant]]
