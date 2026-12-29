@@ -91,6 +91,9 @@ draw.large
 draw.scratch
 count.cell
 count.line
+hold.Inter-Regular
+hold.JetBrainsMono-Regular
+hold.wide
 count.said
 peak.said
 cells.again
