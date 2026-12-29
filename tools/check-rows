@@ -10,6 +10,8 @@ third answer, worked out by hand; the fonts that ship have one from outside, rec
     native    the release build, all questions
     checked   the compiler's checked machine, the questions marked small
     lupin     the interpreter, likewise
+
+A row that this machine cannot run is no pass: it is named after SKIP with the reason, and the last line says how many there are.
 """
 import argparse
 import hashlib
@@ -550,7 +552,7 @@ def main():
         for program in PROGRAMS:
             if any(v[0] == program and (not a.row or k in a.row) for k, v in table.items()):
                 build(program)
-    ran = 0
+    ran, skipped = 0, []
     for name, (program, asks, small, by_hand) in table.items():
         if a.row and name not in a.row:
             continue
@@ -564,12 +566,20 @@ def main():
             continue
         if program == "counting":
             if "native" in engines:
+                try:
+                    each = steps.steps(["./main.bin", str(ROOT / "fonts/jetbrains-mono/JetBrainsMono-Regular.ttf")], WORK / program) / 320
+                except steps.NotCounted as e:
+                    skipped.append(f"{name} native: {e}")
+                    continue
+                except steps.Unreadable as e:
+                    ran += 1
+                    failures.append(f"{name} native: {e}")
+                    continue
                 ran += 1
-                each = steps.steps(["./main.bin", str(ROOT / "fonts/jetbrains-mono/JetBrainsMono-Regular.ttf")], WORK / program) / 320
                 if each > STEPS[sys.platform]:
                     failures.append(f"{name} native: a cell takes {each:.0f} instructions, more than {STEPS[sys.platform]}")
                 else:
-                    print(f"PASS {name} native a cell takes {each:.0f} instructions, at most {STEPS[sys.platform]}")
+                    print(f"PASS {name} native a cell takes {each:.0f} instructions, at most {STEPS[sys.platform]}, counted by {steps.COUNTER}")
             continue
         (WORK / program / f"{name}.asks").write_text("\n".join(asks) + "\n")
         want = second_opinion(name, program, asks, fonts)
@@ -596,9 +606,12 @@ def main():
                 print(f"PASS {name} {engine} lines={len(want)} by-hand={len(by_hand)}")
     if ran == 0:
         failures.append("nothing was run")
+    for x in skipped:
+        print("SKIP", x)
     for f in failures:
         print("FAIL", f)
-    print("RED" if failures else "GREEN", f"rows: {len(failures)} failures, {ran} runs, on {', '.join(engines)}")
+    left = f"{len(skipped)} skipped, " if skipped else ""
+    print("RED" if failures else "GREEN", f"rows: {len(failures)} failures, {ran} runs, {left}on {', '.join(engines)}")
     return 1 if failures else 0
 
 

@@ -1,12 +1,17 @@
 """How many instructions a program takes for a piece of its work. The number is the same on a busy machine, unlike a time.
 
 On Linux the program counts its own, one at a time, between its opening of /mark/from and that of /mark/to: tools/steps.c is loaded before
-it. macOS says how many instructions a program took in all, and the same work once and many times over gives the difference."""
+it. macOS says how many instructions a program took in all, and the same work once and many times over gives the difference.
+A virtual Mac may say nothing of them. Then `steps` raises NotCounted, which is no pass. On Linux it never does."""
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+
+# What counts here.
+COUNTER = {"darwin": "/usr/bin/time -l", "linux": "tools/steps.c"}.get(sys.platform, "nothing")
 
 
 class NotCounted(Exception):
@@ -32,8 +37,14 @@ def stepped(args, cwd):
 
 
 def counted(said):
-    """The count in what `/usr/bin/time -l` said."""
-    return int(re.search(r"(\d+)\s+instructions retired", said)[1])
+    """The count in what `/usr/bin/time -l` said. It leaves out a counter that is 0, and a virtual machine may have none of the processor's.
+    So with neither instructions nor cycles nothing counts here, and with only one of them something is wrong."""
+    lines = re.findall(r"(?m)^\s*(\S*)\s*instructions retired$", said)
+    if not lines and "cycles elapsed" not in said and re.search(r"(?m)^\s*\d+\s+maximum resident set size$", said):
+        raise NotCounted("/usr/bin/time -l gives neither instructions nor cycles on this machine")
+    if len(lines) != 1 or not lines[0].isdecimal() or int(lines[0]) == 0:
+        raise Unreadable(f"/usr/bin/time -l gives no count that can be used: {said[-300:]!r}")
+    return int(lines[0])
 
 
 def retired(args, cwd):
@@ -48,5 +59,9 @@ def retired(args, cwd):
 def steps(args, cwd):
     """Instructions for one turn of the work; the last argument of the program is the number of turns."""
     if sys.platform == "darwin":
-        return (retired([*args, "3001"], cwd) - retired([*args, "1"], cwd)) // 3000
-    return stepped([*args, "1"], cwd)
+        each = (retired([*args, "3001"], cwd) - retired([*args, "1"], cwd)) // 3000
+    else:
+        each = stepped([*args, "1"], cwd)
+    if each <= 0:
+        raise Unreadable(f"{each} instructions for one turn")
+    return each
