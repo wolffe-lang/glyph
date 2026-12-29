@@ -38,6 +38,18 @@ PROGRAMS = ("read", "lines", "drawing", "counting")
 # The most instructions that a terminal's cell may take, all but its pixels, when its picture is there: the row `count.cell`. A screen has 26,880.
 # About an eighth more than it takes, on each kind of processor. It took 727 and 852 while every cell looked for its picture anew.
 STEPS = {"darwin": 560, "linux": 680}
+# What `/usr/bin/time -l` may say, and what tools/steps.py must make of it: the row `count.said`. macOS leaves out a processor's counter that is 0.
+PLAIN = "        0.01 real         0.00 user         0.00 sys\n             1294336  maximum resident set size\n                 233  page reclaims\n"
+RETIRED, CYCLES = "            11508157  instructions retired\n", "             7239566  cycles elapsed\n"
+SAID = {
+    "both counters": (PLAIN + RETIRED + CYCLES, 11508157),
+    "no counter": (PLAIN, steps.NotCounted),
+    "cycles and no instructions": (PLAIN + CYCLES, steps.Unreadable),
+    "no number": (PLAIN + RETIRED.replace("11508157", "    lots") + CYCLES, steps.Unreadable),
+    "a count of 0": (PLAIN + RETIRED.replace("11508157", "       0") + CYCLES, steps.Unreadable),
+    "two counts": (PLAIN + RETIRED + RETIRED, steps.Unreadable),
+    "nothing": ("", steps.Unreadable),
+}
 DRAWN_FUZZ = 300
 # The most memory that drawing may take, in MiB. The row `draw.steady` makes many times this much in pictures. The other two read a hundred
 # fonts and more into one book, which takes about half of what they may.
@@ -411,6 +423,8 @@ def rows():
         out[f"outside.{name}"] = ("lines", asks, False, said)
     # On the release build only; tools/steps.py counts.
     out["count.cell"] = ("counting", [], False, {})
+    # Of the counting itself: it needs no engine and runs once.
+    out["count.said"] = ("said", [], False, {})
     if set(recorded) != ship:
         raise SystemExit("FAIL tests/shaped.txt is not about the fonts that ship")
     return out, fonts
@@ -511,6 +525,14 @@ def second_opinion(name, program, asks, fonts):
     return json.loads(kept.read_text())
 
 
+def made_of(text):
+    """The count that tools/steps.py finds in a text, or the kind of its refusal."""
+    try:
+        return steps.counted(text)
+    except Exception as e:
+        return type(e)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--engine", action="append", choices=("native", "checked", "lupin"))
@@ -531,6 +553,14 @@ def main():
     ran = 0
     for name, (program, asks, small, by_hand) in table.items():
         if a.row and name not in a.row:
+            continue
+        if program == "said":
+            ran += 1
+            wrong = [f"{case}: got {got!r}, want {want!r}" for case, (text, want) in SAID.items() if (got := made_of(text)) != want]
+            if wrong:
+                failures.append(f"{name} tool: {len(wrong)} wrong; " + " | ".join(wrong))
+            else:
+                print(f"PASS {name} tool cases={len(SAID)}")
             continue
         if program == "counting":
             if "native" in engines:

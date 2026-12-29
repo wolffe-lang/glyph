@@ -9,6 +9,14 @@ import sys
 from pathlib import Path
 
 
+class NotCounted(Exception):
+    """This machine does not count instructions, as a virtual one may not."""
+
+
+class Unreadable(Exception):
+    """A count is there and cannot be right, or cannot be read."""
+
+
 def stepped(args, cwd):
     if os.uname().machine != "x86_64":
         raise SystemExit("FAIL instructions are counted on Linux only for x86-64")
@@ -23,13 +31,18 @@ def stepped(args, cwd):
     return int(told.read_text().split("\n")[0].removeprefix("all "))
 
 
+def counted(said):
+    """The count in what `/usr/bin/time -l` said."""
+    return int(re.search(r"(\d+)\s+instructions retired", said)[1])
+
+
 def retired(args, cwd):
     """Of three runs the least: the system adds what it does for the program."""
     got = [subprocess.run(["/usr/bin/time", "-l", *args], cwd=cwd, capture_output=True, text=True) for _ in range(3)]
     for x in got:
         if x.returncode != 0:
             raise SystemExit(f"FAIL the counted program ended with {x.returncode}: {x.stderr[-300:]}")
-    return min(int(re.search(r"(\d+)\s+instructions retired", x.stderr)[1]) for x in got)
+    return min(counted(x.stderr) for x in got)
 
 
 def steps(args, cwd):
