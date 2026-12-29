@@ -1,16 +1,28 @@
+# What runs when:
+#
+#   on a pull request, and on trunk after merging
+#       Linux x86-64: everything. Linux arm64: the rows, without the compiled tier. macOS: everything but the planted faults.
+#   every night on trunk, and when started by hand
+#       the same, and the planted faults on macOS.
+#
+# On macOS the planted faults take most of the time, and there are few hosted Macs. Before a pull request is merged, all of it, planted faults
+# too, is run at its head on a Mac of our own, and the pull request says so.
 name: ci
 
 on:
   pull_request:
   push:
     branches: [trunk]
+  schedule:
+    - cron: "23 7 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A night's run and one after merging are both of trunk, and neither may take the other's place.
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -36,10 +48,6 @@ jobs:
         run: python3 -I tools/check-rows
       - name: consumer
         run: python3 -I tools/check-consumer
-      # On Linux they run in two jobs of their own, below.
-      - name: plants
-        if: runner.os == 'macOS'
-        run: python3 -I tools/check-plants
       - name: speed
         run: python3 -I tools/bench --check
 
@@ -60,6 +68,21 @@ jobs:
         run: python3 -I tools/fetch-pigment
       - name: plants
         run: python3 -I tools/check-plants --part ${{ matrix.part }}
+
+  # In a job of their own, so that they and the rows each have the whole of their time.
+  plants-macos:
+    name: plants (macos-15)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: toolchain
+        run: python3 -I tools/fetch-toolchain
+      - name: pigment
+        run: python3 -I tools/fetch-pigment
+      - name: plants
+        run: python3 -I tools/check-plants
 
   # The released compiler cannot build programs on Linux arm64 yet (wolf-lang#614). Its checked machine and the
   # interpreter run there, so the answers are held to the same rows on that processor too.
