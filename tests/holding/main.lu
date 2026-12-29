@@ -1,4 +1,5 @@
-//! Opens one font many times in one book, for tools/check-rows to see what one more holds: `main FONT COUNT`.
+//! Opens one font many times in one book, for tools/check-rows to see what one more holds: `main FONT COUNT`, or `main FONT COUNT given` to
+//! hand over the bytes of the file.
 
 use glyph
 
@@ -7,7 +8,13 @@ fn main() -> int {
     var k = glyph.book()
     let count = args[1].to_int() else 0
     for i in 0..count {
-        let font = glyph.open_font(mut k, args[0]) else |_| { return 1 }
+        let font = if args.len > 2 {
+            glyph.read_font(mut k, take fs_read_bytes(args[0]) else |_| List[byte]()) else |_| {
+                return 1
+            }
+        } else {
+            glyph.open_font(mut k, args[0]) else |_| { return 1 }
+        }
         assert(font == i)
     }
     glyph.end_book(take k)

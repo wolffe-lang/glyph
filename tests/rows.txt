@@ -97,6 +97,7 @@ hold.JetBrainsMono-Bold
 hold.JetBrainsMono-Italic
 hold.JetBrainsMono-BoldItalic
 hold.wide
+hold.given
 count.said
 peak.said
 cells.again

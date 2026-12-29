@@ -41,6 +41,8 @@ PROGRAMS = ("read", "lines", "drawing", "counting", "holding")
 # How much an open font may hold beyond the bytes of its file, in KiB: the rows `hold`. What it holds is a table of everyday characters, of 105
 # at most, and up to 35 that the allocator adds. `wide` has 60,000 glyphs that nobody asks for: one byte for each of them would be too much.
 HELD = {f"hold.{x}": x for x in ("Inter-Regular", "JetBrainsMono-Regular", "JetBrainsMono-Bold", "JetBrainsMono-Italic", "JetBrainsMono-BoldItalic", "wide")}
+# Here the program hands over the bytes, and its own copy of them stays, since it has no region around the call.
+HELD["hold.given"] = "Inter-Regular"
 BEYOND = 160
 # The most instructions that a letter may take, all but its pixels, when its picture is there: in a terminal's cell, of which a screen has 26,880,
 # and in a line. A cell has about an eighth more than it takes, on each kind of processor. It took 727 and 852 while every cell looked for its
@@ -592,12 +594,12 @@ def main():
                 ran += 1
                 font, wrong, held = f"fonts/{HELD[name]}.ttf", "", []
                 for count in (1, 101):
-                    got = subprocess.run([sys.executable, "-I", "-c", WATCH, "./main.bin", font, str(count)], cwd=WORK / program, capture_output=True, text=True, timeout=SECONDS)
+                    got = subprocess.run([sys.executable, "-I", "-c", WATCH, "./main.bin", font, str(count), *(["given"] if name == "hold.given" else [])], cwd=WORK / program, capture_output=True, text=True, timeout=SECONDS)
                     said, peak = memory.told(got.stderr)
                     wrong = wrong or (f"ended with {got.returncode} {said[-300:]}" if got.returncode != 0 else memory.over(peak, 1024))
                     held.append(peak * memory.EACH)
                 # What each of a hundred more adds, so that nothing the program holds once counts.
-                more = (held[1] - held[0]) / 100 / 1024 - len(fonts[HELD[name]]) / 1024
+                more = (held[1] - held[0]) / 100 / 1024 - len(fonts[HELD[name]]) / 1024 * (2 if name == "hold.given" else 1)
                 if wrong or more > BEYOND:
                     failures.append(f"{name} native: {wrong or f'an open font holds {more:.0f} KiB beyond its file, more than {BEYOND}'}")
                 else:
