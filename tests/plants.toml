@@ -289,11 +289,25 @@ edits = [["s.used + more > s.room", "s.used > s.room"]]
 red = ["cache.*", "draw.random", "draw.small"]
 
 [[plant]]
-name = "do not note that a picture is used again"
+name = "do not note that a picture is used again in a cell"
 file = "draw.lu"
 within = "fn put_kept("
 edits = [["if s.newest != i {", "if false {"]]
+red = ["cache.same", "draw.random"]
+
+[[plant]]
+name = "do not note that a picture is used again in a line"
+file = "draw.lu"
+within = "fn put_glyph("
+edits = [["if k.shelf.newest != i {", "if false {"]]
 red = ["cache.*", "draw.random"]
+
+[[plant]]
+name = "put a kept picture by a call more in a line"
+file = "draw.lu"
+within = "fn put_glyph("
+edits = [["if k.shelf.newest != i {", "if i >= 0 {\n        put_kept(mut dst, a, x, y, mut k.shelf, i, ink, mut t)\n        return true\n    }\n    if k.shelf.newest != i {"]]
+red = ["count.line"]
 
 [[plant]]
 name = "do not give back a picture that is not kept"

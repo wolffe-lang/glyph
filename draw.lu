@@ -71,7 +71,8 @@ fn is_light(ink: pigment.Color) -> bool {
     255 * (54 * (w >> 16 & 255) + 183 * (w >> 8 & 255) + 19 * (w & 255)) >= 32768 * (w >> 24)
 }
 
-// Put a kept picture on the bitmap whose glyph begins at x, y. It is now the one used last.
+// Put a kept picture on the bitmap whose glyph begins at x, y. It is now the one used last. `put_glyph` ends with the same lines and does not call
+// this: a call more for each letter of a line is 1 instruction in 26.
 fn put_kept(
     mut dst: pigment.Bitmap,
     a: pigment.Area,
@@ -145,7 +146,20 @@ fn put_glyph(
         }
         i = keep_picture(mut k.shelf, spot, take p)
     }
-    put_kept(mut dst, a, x, y, mut k.shelf, i, ink, mut t)
+    // As in `put_kept`, which says why.
+    if k.shelf.newest != i {
+        unlink(mut k.shelf, i)
+        link(mut k.shelf, i)
+    }
+    let left = x + k.shelf.pictures[i].left
+    let top = y + k.shelf.pictures[i].top
+    let wide = k.shelf.pictures[i].wide
+    let high = k.shelf.pictures[i].high
+    if wide > 0 {
+        let all = pigment.rect(0, 0, wide, high)
+        pigment.stamp(mut dst, a, left, top, k.shelf.pictures[i].m, all, ink)
+        touch(mut t, left, top, wide, high)
+    }
     true
 }
 
