@@ -27,6 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lines as layout  # noqa: E402
 import make_fonts  # noqa: E402
+import memory  # noqa: E402
 import pictures  # noqa: E402
 import reader  # noqa: E402
 import steps  # noqa: E402
@@ -52,6 +53,9 @@ SAID = {
     "two counts": (PLAIN + RETIRED + RETIRED, steps.Unreadable),
     "nothing": ("", steps.Unreadable),
 }
+# What may be said of a program's peak, and whether tools/memory.py must find something wrong with it where 64 MiB are allowed: the row `peak.said`.
+PEAKS = {"8 MiB": (f"a warning\npeak {(8 << 20) // memory.EACH}\n", False), "65 MiB": (f"peak {(65 << 20) // memory.EACH}\n", True),
+         "a peak of 0": ("peak 0\n", True), "no peak": ("a warning\n", True), "no number": ("peak lots\n", True), "nothing": ("", True)}
 DRAWN_FUZZ = 300
 # The most memory that drawing may take, in MiB. The row `draw.steady` makes many times this much in pictures. The other two read a hundred
 # fonts and more into one book, which takes about half of what they may.
@@ -61,7 +65,7 @@ FONTS_TOO = {"draw.forged": 256, "draw.fuzz": 256}
 WATCH = """import os, resource, subprocess, sys
 p = subprocess.Popen(sys.argv[1:])
 _, status, used = os.wait4(p.pid, 0)
-print('peak', used.ru_maxrss // (1 << 20 if sys.platform == 'darwin' else 1 << 10), file=sys.stderr)
+print('peak', used.ru_maxrss, file=sys.stderr)
 sys.exit(os.waitstatus_to_exitcode(status) & 255)"""
 
 
@@ -425,8 +429,9 @@ def rows():
         out[f"outside.{name}"] = ("lines", asks, False, said)
     # On the release build only; tools/steps.py counts.
     out["count.cell"] = ("counting", [], False, {})
-    # Of the counting itself: it needs no engine and runs once.
+    # Of the measuring itself: these need no engine and run once.
     out["count.said"] = ("said", [], False, {})
+    out["peak.said"] = ("said", [], False, {})
     if set(recorded) != ship:
         raise SystemExit("FAIL tests/shaped.txt is not about the fonts that ship")
     return out, fonts
@@ -471,10 +476,9 @@ def observe(engine, program, name, want):
     # Read as bytes, since a font's name may hold a carriage return, which text mode would change.
     said, trouble = got.stdout.decode("utf-8", "replace"), got.stderr.decode("utf-8", "replace")
     if program == "drawing" and engine == "native":
-        trouble, _, peak = trouble.rpartition("peak ")
-        most = FONTS_TOO.get(name, MEMORY)
-        if int(peak) > most:
-            return said, f"{peak.strip()} MiB of memory, more than {most}"
+        trouble, peak = memory.told(trouble)
+        if wrong := memory.over(peak, FONTS_TOO.get(name, MEMORY)):
+            return said, wrong
     if engine != "checked":
         return said, f"exit {got.returncode} {trouble[-300:].strip()}".strip()
     lines = [x for x in said.split("\n") if x.startswith("{")]
@@ -535,6 +539,14 @@ def made_of(text):
         return type(e)
 
 
+def is_wrong(text):
+    """Whether tools/memory.py finds something wrong with the peak in a text, or how it fails."""
+    try:
+        return memory.over(memory.told(text)[1], 64) != ""
+    except Exception as e:
+        return type(e)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--engine", action="append", choices=("native", "checked", "lupin"))
@@ -558,11 +570,12 @@ def main():
             continue
         if program == "said":
             ran += 1
-            wrong = [f"{case}: got {got!r}, want {want!r}" for case, (text, want) in SAID.items() if (got := made_of(text)) != want]
+            cases, reads = (SAID, made_of) if name == "count.said" else (PEAKS, is_wrong)
+            wrong = [f"{case}: got {got!r}, want {want!r}" for case, (text, want) in cases.items() if (got := reads(text)) != want]
             if wrong:
                 failures.append(f"{name} tool: {len(wrong)} wrong; " + " | ".join(wrong))
             else:
-                print(f"PASS {name} tool cases={len(SAID)}")
+                print(f"PASS {name} tool cases={len(cases)}")
             continue
         if program == "counting":
             if "native" in engines:

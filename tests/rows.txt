@@ -91,4 +91,5 @@ draw.large
 draw.scratch
 count.cell
 count.said
+peak.said
 cells.again

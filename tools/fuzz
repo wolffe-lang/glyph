@@ -29,7 +29,8 @@ ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / ".work" / "fuzz"
 BATCH = {"made": 1000, "shipped": 10, "woven": 250}
 TEXTS = ["AVA o-c A\u0301v \u2026 VA.", "To Wave (copy).pdf", "\u0413\u0422 x\u0301\u0301 \u4e2d"]
-ROOM = 1 << 30
+# In MiB.
+ROOM = 1024
 
 
 def rows():
@@ -82,10 +83,9 @@ def run(home, program, asks):
         got = subprocess.run([WORK / program / "main.bin", "asks"], cwd=home, capture_output=True, timeout=120)
     except subprocess.TimeoutExpired:
         return [], "more than 120 s"
-    # The largest of this worker's children so far; macOS counts bytes, Linux KiB.
-    peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss * (1 if sys.platform == "darwin" else 1024)
-    if peak > ROOM:
-        return [], f"held {peak >> 20} MiB at its peak"
+    # The largest of this worker's children so far.
+    if wrong := R.memory.over(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss, ROOM):
+        return [], wrong
     end = "" if got.returncode == 0 else f"exit {got.returncode} {got.stderr.decode('utf-8', 'replace')[-300:]}"
     return got.stdout.decode("utf-8", "replace").split("\n")[:-1], end
 
