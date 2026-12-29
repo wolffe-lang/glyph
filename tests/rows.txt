@@ -93,6 +93,9 @@ count.cell
 count.line
 hold.Inter-Regular
 hold.JetBrainsMono-Regular
+hold.JetBrainsMono-Bold
+hold.JetBrainsMono-Italic
+hold.JetBrainsMono-BoldItalic
 hold.wide
 count.said
 peak.said
