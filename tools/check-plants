@@ -7,6 +7,9 @@ The fault goes into a copy of the library; the tests stay as they are. Of the ro
 the rows a plant names must fail, no fewer and no more, so that a row is known to hold what it says. The run starts with the unchanged
 copy, which must be green, so that a gate that is red for another reason cannot pass for a caught fault. With --part 1/2, 2/2 the faults
 are shared out over two runs.
+
+A row that this machine cannot run catches nothing here (tools/check-rows names it after SKIP). A fault that no other row would catch is then
+skipped too, by name, and is no pass; the last line says how many there are.
 """
 import argparse
 import re
@@ -61,13 +64,20 @@ def main():
     sys.stdout.reconfigure(line_buffering=True)
     plants = [x for x in tomllib.loads((ROOT / "tests/plants.toml").read_text())["plant"] if not a.only or a.only in x["name"]][part - 1::parts]
     fresh()
+    blind = set()
     for kind in sorted({x.get("gate", "rows") for x in plants}):
         code, out = gate(kind)
         if code != 0:
             print(out[-3000:])
             raise SystemExit(f"FAIL the unchanged library is not green on {kind}")
-    bad = 0
+        if kind == "rows":
+            blind = {m[1] for m in re.finditer(r"(?m)^SKIP (\S+) native: ", out)}
+    bad = skipped = 0
     for plant in plants:
+        if plant.get("gate", "rows") == "rows" and set(plant["red"]) <= blind:
+            skipped += 1
+            print(f"SKIP {plant['name']}: only {', '.join(plant['red'])} would catch it, which this machine cannot run")
+            continue
         fresh()
         spoil(plant)
         kind = plant.get("gate", "rows")
@@ -76,7 +86,7 @@ def main():
         if kind == "rows":
             red = sorted({m[1] for x in lines if (m := re.match(r"FAIL (\S+) native: ", x))})
             rows = [x for x in (ROOT / "tests/rows.txt").read_text().split("\n") if x and x[0] != "#"]
-            want = sorted({x for w in plant["red"] for x in rows if x == w or w[-1] == "*" and x.startswith(w[:-1])})
+            want = sorted({x for w in plant["red"] for x in rows if x == w or w[-1] == "*" and x.startswith(w[:-1])} - blind)
             wrong = red != want or not want or code == 0 or "does not build" in out
         else:
             red = lines
@@ -87,8 +97,9 @@ def main():
             print("    " + "\n    ".join(out.splitlines()[-4:])[:1200])
         else:
             print(f"PASS {plant['name']}: {', '.join(plant['red'])}")
-    print("RED" if bad or not plants else "GREEN", f"plants: {len(plants) - bad} of {len(plants)} caught")
-    return 1 if bad or not plants else 0
+    tried = len(plants) - skipped
+    print("RED" if bad or not tried else "GREEN", f"plants: {tried - bad} of {tried} caught" + (f", {skipped} skipped" if skipped else ""))
+    return 1 if bad or not tried else 0
 
 
 if __name__ == "__main__":
