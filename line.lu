@@ -34,10 +34,131 @@ fn glyph_of(f: sfnt.Font, cp: int) -> int {
     if is_shown(cp) then 0 else sfnt.glyph(f, cp)
 }
 
+// The characters that have a slot in a font's Quick: Latin, Greek, Cyrillic and accents, the Latin letters of Vietnamese, and punctuation.
+const SLOTS: int = 0x6a1
+
+// The last slot is of the missing glyph, for all characters without a slot that the font lacks.
+const LACKING: int = 0x6a0
+
+fn slot_of(cp: int) -> int {
+    if cp < 0x530 then return cp
+    if cp >= 0x1e00 && cp < 0x1f00 then return cp - 0x1e00 + 0x530
+    if cp >= 0x2000 && cp < 0x2070 then return cp - 0x2000 + 0x630
+    -1
+}
+
+fn in_slot(slot: int) -> int {
+    // The first control character is always shown as missing.
+    if slot == LACKING {
+        return 0
+    }
+    if slot < 0x530 {
+        slot
+    } else if slot < 0x630 {
+        slot - 0x530 + 0x1e00
+    } else {
+        slot - 0x630 + 0x2000
+    }
+}
+
+// No glyph, and a rule that is not about a glyph.
+const NONE: int = 65535
+
+const PLAIN: int = 1
+
+const MARK: int = 2
+
+// With more kerning rules than this no list has them. The fonts here have 5.
+const RULES: int = 12
+
+// A character's glyph as measuring passes it on: its number, and 65,536 times the slot it was found in, counted from 1. -1 for a character that
+// takes no room.
+fn look(f: sfnt.Font, q: Quick, cp: int) -> int {
+    let slot = slot_of(cp)
+    if slot >= 0 {
+        let g = q.glyph[slot] as int
+        return if g == NONE then -1 else g + (slot + 1) * 65536
+    }
+    if q.some[cp >> 8] {
+        if is_silent(cp) then return -1
+        let g = glyph_of(f, cp)
+        if g > 0 then return g
+    }
+    (LACKING + 1) * 65536
+}
+
+fn advance_of(f: sfnt.Font, q: Quick, i: int) -> int {
+    if i > NONE then q.advance[(i >> 16) - 1] as int else sfnt.advance(f, i)
+}
+
+fn is_mark(f: sfnt.Font, q: Quick, i: int) -> bool {
+    if i > NONE then q.how[(i >> 16) - 1] as int == MARK else sfnt.is_mark(f, i)
+}
+
+// Whether a kerning lookup passes over it.
+fn unseen(f: sfnt.Font, q: Quick, l: int, i: int) -> bool {
+    if i > NONE && q.rules > 0 then return q.over[(i >> 16) - 1] as int >> l & 1 == 1
+    sfnt.unseen(f, f.kern[l], i & NONE)
+}
+
+fn is_plain(f: sfnt.Font, q: Quick, i: int) -> bool {
+    if i > NONE then return q.how[(i >> 16) - 1] as int == PLAIN
+    if sfnt.is_mark(f, i) then return false
+    for l in f.kern {
+        if sfnt.unseen(f, l, i) then return false
+    }
+    true
+}
+
+// The same for two that have a slot: only the rules are asked that can say something of this pair.
+fn kern_in(f: sfnt.Font, q: Quick, lookup: int, x: int, y: int) -> int {
+    let from = q.starts[lookup]
+    var can = (q.begins[x] as int & q.ends[y] as int) >> from
+    let n = f.kern[lookup].rules.len
+    var i: int = 0
+    while can != 0 && i < n {
+        if can & 1 == 1 {
+            let at = from + i
+            let first = q.first[x * q.rules + at] as int
+            let second = q.second[y * q.rules + at] as int
+            let s = sfnt.said(f, f.kern[lookup].rules[i], first, second, q.glyph[y] as int)
+            if s.fits then return s.value
+        }
+        can = can >> 1
+        i += 1
+    }
+    0
+}
+
+// How much further apart one kerning lookup puts two that follow each other.
+fn kern(f: sfnt.Font, q: Quick, lookup: int, a: int, b: int) -> int {
+    if a > NONE && b > NONE && q.rules > 0 then return kern_in(f, q, lookup, (a >> 16) - 1, (b >> 16) - 1)
+    var n: int = 0
+    for l in 0..lookup { n += f.kern[l].rules.len }
+    for r in f.kern[lookup].rules {
+        let first = if a > NONE && q.rules > 0 {
+            q.first[((a >> 16) - 1) * q.rules + n] as int
+        } else {
+            sfnt.first_of(f, r, a & NONE)
+        }
+        if first >= 0 && first < NONE {
+            let second = if b > NONE && q.rules > 0 {
+                q.second[((b >> 16) - 1) * q.rules + n] as int
+            } else {
+                sfnt.second_of(f, r, b & NONE)
+            }
+            let s = sfnt.said(f, r, first, second, b & NONE)
+            if s.fits then return s.value
+        }
+        n += 1
+    }
+    0
+}
+
 // Where the next glyph goes, in units, and what must be known of those before it.
 struct Pen {
     units: int,
-    // For each kerning lookup the last glyph it saw, or -1.
+    // For each kerning lookup the last glyph it saw, as `look` has it, or -1.
     seen: List[int],
     // The last glyph that is not a mark, or -1, and its place.
     letter: int,
@@ -68,72 +189,225 @@ fn copied(p: Pen) -> Pen {
 }
 
 // Put the glyph of a character after the others.
-fn write(f: sfnt.Font, mut p: Pen, cp: int) {
-    if is_silent(cp) then return
-    let g = glyph_of(f, cp)
-    if g == 0 { p.missing += 1 }
+fn write(f: sfnt.Font, q: Quick, mut p: Pen, cp: int) {
+    let g = look(f, q, cp)
+    if g < 0 then return
+    if g & NONE == 0 { p.missing += 1 }
     if p.even >= 0 && is_digit(cp) {
         for i in 0..f.kern.len { p.seen[i] = -1 }
         p.letter = g
-        p.letter_at = p.units + sfnt.half(p.even - f.advance[g], 2)
+        p.letter_at = p.units + sfnt.half(p.even - advance_of(f, q, g), 2)
         p.begin = p.units
         p.units += p.even
         return
     }
     for i in 0..f.kern.len {
-        if sfnt.unseen(f, f.kern[i], g) { continue }
-        if p.seen[i] >= 0 { p.units += sfnt.kern(f.kern[i], p.seen[i], g) }
+        if unseen(f, q, i, g) { continue }
+        if p.seen[i] >= 0 { p.units += kern(f, q, i, p.seen[i], g) }
         p.seen[i] = g
     }
-    if sfnt.is_mark(f, g) then return
+    if is_mark(f, q, g) then return
     p.letter = g
     p.letter_at = p.units
     p.begin = p.units
-    p.units += f.advance[g]
+    p.units += advance_of(f, q, g)
 }
 
 fn quick_of(f: sfnt.Font) -> Quick {
     var q = Quick {
-        glyph: List[int](),
+        glyph: List[u16](),
+        advance: List[u16](),
+        how: List[byte](),
+        over: List[u16](),
+        begins: List[u16](),
+        ends: List[u16](),
+        starts: List[int](),
+        first: List[u16](),
+        second: List[u16](),
+        rules: 0,
         some: List[bool](),
-        plain: List[bool](),
-        begins: List[int](),
-        ends: List[int](),
-        advance: List[int](),
-        apart: List[int](),
+        apart: List[i16](),
+        near: List[i16](),
     }
-    for cp in 0..DIRECT { (mut q.glyph).push(if is_silent(cp) then -1 else glyph_of(f, cp)) }
-    // Silent characters above DIRECT count as there, so that they are looked at.
-    for block in 0..0x1100 { (mut q.some).push(block == 0xfe || block == 0xe01) }
-    sfnt.blocks(f, mut q.some)
-    for g in 0..f.glyphs {
-        var plain = !sfnt.is_mark(f, g)
-        for l in f.kern {
-            if sfnt.unseen(f, l, g) { plain = false }
+    // Lists that grow leave as much behind as they are long, so they are made in a region and copied when they are whole.
+    region work {
+        var glyph = List[u16]()
+        var advance = List[u16]()
+        for slot in 0..SLOTS {
+            let cp = in_slot(slot)
+            let g = glyph_of(f, cp)
+            (mut glyph).push((if is_silent(cp) then NONE else g) as u16)
+            (mut advance).push(sfnt.advance(f, g) as u16)
         }
-        (mut q.plain).push(plain)
-        (mut q.begins).push(0)
-        (mut q.ends).push(0)
+        q.glyph = copy glyph
+        q.advance = copy advance
+        // Silent characters outside of the slots count as there, so that they are looked at.
+        var some = List[bool]()
+        for block in 0..0x1100 { (mut some).push(block == 0xfe || block == 0xe01) }
+        sfnt.blocks(f, mut some)
+        q.some = copy some
     }
-    sfnt.concerned(f, mut q.begins, mut q.ends)
-    var all = true
-    for cp in 0..128 {
-        if !q.plain[q.glyph[cp]] { all = false }
+    region work { rules_of(f, mut q) }
+    region work {
+        var how = List[byte]()
+        for slot in 0..SLOTS {
+            let g = q.glyph[slot] as int
+            let plain = if q.rules > 0 {
+                q.over[slot] as int == 0
+            } else {
+                g != NONE && is_plain(f, q, g)
+            }
+            let kind = if g == NONE {
+                0
+            } else if sfnt.is_mark(f, g) {
+                MARK
+            } else if plain {
+                PLAIN
+            } else {
+                0
+            }
+            (mut how).push(kind as byte)
+        }
+        q.how = copy how
     }
-    if all {
-        for a in 0..128 {
-            (mut q.advance).push(f.advance[q.glyph[a]])
-            for b in 0..128 { (mut q.apart).push(pair(f, q, q.glyph[a], q.glyph[b])) }
+    region work {
+        var all = true
+        for c in 0..128 {
+            if q.how[c] as int != PLAIN { all = false }
+        }
+        if all {
+            var apart = List[i16]()
+            pairs(f, q, 0, 128, mut apart)
+            q.apart = copy apart
+        }
+        // The letter alpha, or a.
+        if q.rules > 0 &&
+            (q.glyph[GREEK + 0x21] as int > 0 || q.glyph[CYRILLIC + 0x20] as int > 0) {
+            var near = List[i16]()
+            pairs(f, q, GREEK, 64, mut near)
+            pairs(f, q, CYRILLIC, 64, mut near)
+            q.near = copy near
         }
     }
     q
 }
 
+// The kerning of all pairs of `n` slots from `base` on, none of them silent.
+fn pairs(f: sfnt.Font, q: Quick, base: int, n: int, mut to: List[i16]) {
+    for a in base..base + n {
+        let begins = if q.rules > 0 then q.begins[a] as int else if f.kern.len > 0 then NONE else 0
+        for b in base..base + n {
+            var units: int = 0
+            if begins != 0 && (q.rules == 0 || begins & q.ends[b] as int != 0) {
+                units = pair(
+                    f,
+                    q,
+                    q.glyph[a] as int + (a + 1) * 65536,
+                    q.glyph[b] as int + (b + 1) * 65536,
+                )
+            }
+            (mut to).push(units as i16)
+        }
+    }
+}
+
+// Note what the kerning rules must know of each character with a slot.
+fn rules_of(f: sfnt.Font, mut q: Quick) {
+    var n: int = 0
+    var over = List[u16]()
+    var begins = List[u16]()
+    var ends = List[u16]()
+    var first = List[u16]()
+    var second = List[u16]()
+    var from = List[int]()
+    for l in f.kern {
+        (mut from).push(n)
+        n += l.rules.len
+        // Classes are held against `rows`, and NONE must not pass for one.
+        for r in l.rules {
+            if r.rows >= NONE then return
+        }
+    }
+    if n == 0 || n > RULES then return
+    // For each glyph a bit for every rule by list in which a pair ends in it.
+    var ended = List[u16]()
+    for g in 0..f.glyphs { (mut ended).push(0) }
+    var bit: int = 1
+    for l in f.kern {
+        for r in l.rules {
+            sfnt.ended(f, r, bit, mut ended)
+            bit = bit * 2
+        }
+    }
+    for slot in 0..SLOTS {
+        let g = if q.glyph[slot] as int == NONE then 0 else q.glyph[slot] as int
+        // Slot 0 is of the missing glyph too, and the same is true of all that have it.
+        if g == 0 && slot > 0 {
+            (mut over).push(over[0])
+            (mut begins).push(begins[0])
+            (mut ends).push(ends[0])
+            for i in 0..n {
+                (mut first).push(first[i])
+                (mut second).push(second[i])
+            }
+            continue
+        }
+        var passed: int = 0
+        var starts: int = 0
+        var stops = ended[g] as int
+        var i: int = 0
+        for l in 0..f.kern.len {
+            if sfnt.unseen(f, f.kern[l], g) { passed = passed | 1 << l }
+            for r in f.kern[l].rules {
+                let k = sfnt.first_of(f, r, g)
+                if k >= 0 { starts = starts | 1 << i }
+                if sfnt.is_classed(r) { stops = stops | 1 << i }
+                (mut first).push((if k < 0 then NONE else k) as u16)
+                (mut second).push(sfnt.second_of(f, r, g) as u16)
+                i += 1
+            }
+        }
+        (mut over).push(passed as u16)
+        (mut begins).push(starts as u16)
+        (mut ends).push(stops as u16)
+    }
+    q.over = copy over
+    q.begins = copy begins
+    q.ends = copy ends
+    q.first = copy first
+    q.second = copy second
+    q.starts = copy from
+    q.rules = n
+}
+
+// The 64 characters from here on are the letters of Greek, and those of Cyrillic that most languages use.
+const GREEK: int = 0x390
+
+const CYRILLIC: int = 0x410
+
+// Where `near` has two slots, or -1.
+fn near_of(x: int, y: int) -> int {
+    if x >= CYRILLIC && y >= CYRILLIC && x < CYRILLIC + 64 && y < CYRILLIC + 64 {
+        return 4096 + (x - CYRILLIC) * 64 + y - CYRILLIC
+    }
+    if x >= GREEK && y >= GREEK && x < GREEK + 64 && y < GREEK + 64 {
+        (x - GREEK) * 64 + y - GREEK
+    } else {
+        -1
+    }
+}
+
 // What all kerning lookups together put between two plain glyphs.
 fn pair(f: sfnt.Font, q: Quick, a: int, b: int) -> int {
-    if q.begins[a] & q.ends[b] == 0 then return 0
+    if a > NONE && b > NONE && q.rules > 0 {
+        let x = (a >> 16) - 1
+        let y = (b >> 16) - 1
+        let at = if q.near.len > 0 then near_of(x, y) else -1
+        if at >= 0 then return q.near[at] as int
+        if q.begins[x] as int & q.ends[y] as int == 0 then return 0
+    }
     var sum: int = 0
-    for l in f.kern { sum += sfnt.kern(l, a, b) }
+    for l in 0..f.kern.len { sum += kern(f, q, l, a, b) }
     sum
 }
 
@@ -150,7 +424,7 @@ fn quickly(q: Quick, even: int, s: str) -> int {
             units += even
             last = -1
         } else {
-            units += q.advance[c] + (if last >= 0 then q.apart[last * 128 + c] else 0)
+            units += q.advance[c] as int + (if last >= 0 then q.apart[last * 128 + c] as int else 0)
             last = c
         }
     }
@@ -191,36 +465,44 @@ fn swiftly(f: sfnt.Font, q: Quick, even: int, s: str) -> int {
             accent = -1
             continue
         }
+        // Most characters have a slot, and one look at it is all.
+        let slot = slot_of(cp)
         var g: int = 0
-        if cp < DIRECT {
-            g = q.glyph[cp]
-        } else if q.some[cp >> 8] {
-            g = if is_silent(cp) then -1 else glyph_of(f, cp)
+        var on: int = 0
+        var plain = true
+        if slot >= 0 {
+            g = q.glyph[slot] as int
+            if g == NONE { continue }
+            g += (slot + 1) * 65536
+            on = q.advance[slot] as int
+            plain = q.how[slot] as int == PLAIN
+        } else {
+            g = look(f, q, cp)
+            if g < 0 { continue }
+            on = advance_of(f, q, g)
+            plain = is_plain(f, q, g)
         }
-        if g < 0 { continue }
-        if !q.plain[g] {
+        if !plain {
             if accent >= 0 then return -1
             for i in 0..f.kern.len {
-                if last >= 0 && !sfnt.unseen(f, f.kern[i], g) {
-                    units += sfnt.kern(f.kern[i], last, g)
-                }
+                if last >= 0 && !unseen(f, q, i, g) { units += kern(f, q, i, last, g) }
             }
-            if !sfnt.is_mark(f, g) { units += f.advance[g] }
+            if !is_mark(f, q, g) { units += on }
             accent = g
             continue
         }
         if accent >= 0 {
             for i in 0..f.kern.len {
-                let seen = if sfnt.unseen(f, f.kern[i], accent) then last else accent
-                if seen >= 0 { units += sfnt.kern(f.kern[i], seen, g) }
+                let seen = if unseen(f, q, i, accent) then last else accent
+                if seen >= 0 { units += kern(f, q, i, seen, g) }
             }
             accent = -1
         } else if known < 128 && cp < 128 && q.apart.len > 0 {
-            units += q.apart[known * 128 + cp]
+            units += q.apart[known * 128 + cp] as int
         } else if last >= 0 {
             units += pair(f, q, last, g)
         }
-        units += f.advance[g]
+        units += on
         last = g
         known = if cp < 128 then cp else 128
     }
@@ -228,11 +510,11 @@ fn swiftly(f: sfnt.Font, q: Quick, even: int, s: str) -> int {
 }
 
 // How long any text is, in units, the plain way.
-fn slowly(f: sfnt.Font, even: int, s: str) -> int {
+fn slowly(f: sfnt.Font, q: Quick, even: int, s: str) -> int {
     var units: int = 0
     region work {
         var p = pen(f, even)
-        for ch in s.chars() { write(f, mut p, ch as int) }
+        for ch in s.chars() { write(f, q, mut p, ch as int) }
         units = p.units
     }
     units
@@ -241,7 +523,7 @@ fn slowly(f: sfnt.Font, even: int, s: str) -> int {
 fn units_of(f: sfnt.Font, q: Quick, even: int, s: str) -> int {
     var units = quickly(q, even, s)
     if units < 0 { units = swiftly(f, q, even, s) }
-    if units < 0 then slowly(f, even, s) else units
+    if units < 0 then slowly(f, q, even, s) else units
 }
 
 /// How wide a text is, in whole pixels, rounded up.
@@ -276,12 +558,13 @@ fn clusters(s: str) -> Clusters {
 }
 
 // Put a whole cluster after the others; answers where its first glyph went that is not a mark.
-fn write_cluster(f: sfnt.Font, mut p: Pen, c: Clusters, i: int) -> int {
+fn write_cluster(f: sfnt.Font, q: Quick, mut p: Pen, c: Clusters, i: int) -> int {
     var found: int = p.units
     var first = true
     for j in c.from[i]..c.from[i + 1] {
-        let letter = !is_silent(c.cps[j]) && !sfnt.is_mark(f, glyph_of(f, c.cps[j]))
-        write(f, mut p, c.cps[j])
+        let g = look(f, q, c.cps[j])
+        let letter = g >= 0 && !is_mark(f, q, g)
+        write(f, q, mut p, c.cps[j])
         if first && letter {
             found = p.begin
             first = false
@@ -299,7 +582,13 @@ pub fn caret_at(k: Book, face: int, s: str, index: int) -> int {
         var p = pen(k.fonts[k.faces[face].font], k.faces[face].even)
         let last = c.from.len - 1
         for i in 0..last {
-            at = write_cluster(k.fonts[k.faces[face].font], mut p, c, i)
+            at = write_cluster(
+                k.fonts[k.faces[face].font],
+                k.quick[k.faces[face].font],
+                mut p,
+                c,
+                i,
+            )
             if index < c.byte[i + 1] { break }
             at = p.units
         }
@@ -319,7 +608,7 @@ pub fn byte_at(k: Book, face: int, s: str, x: int) -> int {
         var least: int = -1
         for i in 0..last + 1 {
             let at = if i < last {
-                write_cluster(k.fonts[k.faces[face].font], mut p, c, i)
+                write_cluster(k.fonts[k.faces[face].font], k.quick[k.faces[face].font], mut p, c, i)
             } else {
                 p.units
             }
@@ -376,14 +665,19 @@ pub(pkg) fn placed(k: Book, face: int, s: str) -> List[Placed] {
     var p = pen(k.fonts[font], k.faces[face].even)
     for ch in s.chars() {
         let cp = ch as int
-        if is_silent(cp) { continue }
-        let g = glyph_of(k.fonts[font], cp)
-        write(k.fonts[font], mut p, cp)
-        if k.faces[face].even >= 0 && is_digit(cp) || !sfnt.is_mark(k.fonts[font], g) {
+        let i = look(k.fonts[font], k.quick[font], cp)
+        if i < 0 { continue }
+        let g = i & NONE
+        write(k.fonts[font], k.quick[font], mut p, cp)
+        if k.faces[face].even >= 0 && is_digit(cp) || !is_mark(k.fonts[font], k.quick[font], i) {
             (mut out).push(Placed { glyph: g, x: p.letter_at, y: 0 })
             continue
         }
-        let on = if p.letter < 0 then sfnt.nowhere() else sfnt.spot(k.fonts[font], p.letter, g)
+        let on = if p.letter < 0 {
+            sfnt.nowhere()
+        } else {
+            sfnt.spot(k.fonts[font], p.letter & NONE, g)
+        }
         if on.found {
             (mut out).push(Placed { glyph: g, x: p.letter_at + on.x, y: on.y })
         } else {

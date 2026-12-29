@@ -69,7 +69,7 @@ fn answer(f: sfnt.Font, words: List[str]) {
         },
         "advance" => {
             var out = List[str]()
-            for g in a..b + 1 { (mut out).push("{f.advance[g]}") }
+            for g in a..b + 1 { (mut out).push("{sfnt.advance(f, g)}") }
             let out_said = joined(take out)
             print("advance {a} {b}: {out_said}")
         },
@@ -85,7 +85,7 @@ fn answer(f: sfnt.Font, words: List[str]) {
                     region one {
                         var out = List[str]()
                         for y in a..b + 1 {
-                            let v = sfnt.kern(f.kern[k], x, y)
+                            let v = sfnt.kern(f, f.kern[k], x, y)
                             if v != 0 { (mut out).push("{y}:{v}") }
                         }
                         if out.len > 0 {

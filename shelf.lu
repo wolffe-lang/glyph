@@ -338,7 +338,7 @@ fn picture(
                 high = cell.high
                 let tall = f.ascent - f.descent
                 for i in 0..r.x.len {
-                    r.x[i] = sfnt.half(128 * r.x[i] * wide, f.advance[g])
+                    r.x[i] = sfnt.half(128 * r.x[i] * wide, sfnt.advance(f, g))
                     r.y[i] = sfnt.half(128 * (2 * f.ascent - r.y[i]) * high, tall)
                     let far = 256 * limits.GLYPH_SIDE
                     if r.x[i] > far || r.x[i] < -far || r.y[i] > far || r.y[i] < -far {

@@ -1,12 +1,12 @@
 //! What sets glyphs in place: `GDEF`, which says which are marks, `GPOS`, which brings pairs closer and puts marks on
 //! letters, and two small tables beside them. Any fault in one of them only loses that table.
 //!
-//! What the lists of a Rule hold. In all of them `cover` has an entry for each glyph, -1 if the rule is not about it.
-//!     LISTED    pairs glyph by glyph: for a covered glyph's number, `one` is where its pairs start in `cells`, the second
-//!               glyphs in rising order, and `two` how many there are; `more` holds their values
-//!     CLASSED   pairs by class: `one` and `two` are the classes of a first and a second glyph; `cells` the values
-//!     MARKS     `cover` is a mark's number, `one` a letter's; `two` the marks' classes, `cells` the marks' points, x and y;
-//!               `more` the letters' points: for each class whether there is one, x and y
+//! What the places of a Rule lead to. In all of them `cover` is the list of the glyphs that the rule is about, and `at` the rule itself.
+//!     LISTED    pairs glyph by glyph: for each of `rows` covered glyphs a list of second glyphs, in rising order, each with a value
+//!     CLASSED   pairs by class: `one` and `two` lead to the classes of a first and a second glyph; the values stand after 16 bytes, in
+//!               `rows` of `across`
+//!     MARKS     `cover` lists the marks, `one` the letters; `two` leads to the marks' classes and points, `at` to the letters' points, of
+//!               which there are `rows` of `across`
 
 use glyph.limits
 
@@ -42,16 +42,10 @@ fn heights(mut f: Font, t: Table) {
     f.tall = tall
 }
 
-struct Cover {
-    of: List[int],
-    count: int,
-}
-
-// A glyph's number in a coverage list, for every glyph.
-fn coverage(mut s: Source, t: Table, at: int, glyphs: int) -> Cover {
+// Check a list of glyphs, and answer how many it has.
+fn coverage(mut s: Source, t: Table, at: int, glyphs: int) -> int {
     spend(mut s, 2 * glyphs)
-    if s.why != "" then return Cover { of: List[int](), count: 0 }
-    var of = filled(glyphs, -1)
+    if s.why != "" then return 0
     let form = two_at(mut s, t, at)
     let n = two_at(mut s, t, at + 2)
     if form != 1 && form != 2 { wrong(mut s) }
@@ -68,29 +62,57 @@ fn coverage(mut s: Source, t: Table, at: int, glyphs: int) -> Cover {
         }
         if a <= last || z < a { wrong(mut s) }
         if s.why != "" { break }
-        for g in a..z + 1 {
-            if g < glyphs { of[g] = count + g - a }
-        }
         count += z - a + 1
         last = z
     }
-    Cover { of: of, count: count }
+    count
 }
 
-// The class of every glyph.
-fn classes(mut s: Source, t: Table, at: int, glyphs: int) -> List[int] {
+// A glyph's number in a checked list, which stands at this place in the file; or -1.
+fn number_in(b: List[byte], at: int, g: int) -> int {
+    let n = pair_at(b, at + 2)
+    var low: int = 0
+    var high = n
+    if pair_at(b, at) == 1 {
+        while low < high {
+            let middle = (low + high) / 2
+            if pair_at(b, at + 4 + 2 * middle) < g {
+                low = middle + 1
+            } else {
+                high = middle
+            }
+        }
+        return if low < n && pair_at(b, at + 4 + 2 * low) == g then low else -1
+    }
+    let i = range_of(b, at + 4, n, g)
+    if i < 0 then -1 else pair_at(b, at + 8 + 6 * i) + g - pair_at(b, at + 4 + 6 * i)
+}
+
+// Which of `n` ranges of 6 bytes, first and last glyph and a number, holds a glyph; or -1.
+fn range_of(b: List[byte], at: int, n: int, g: int) -> int {
+    var low: int = 0
+    var high = n
+    while low < high {
+        let middle = (low + high) / 2
+        if pair_at(b, at + 6 * middle + 2) < g {
+            low = middle + 1
+        } else {
+            high = middle
+        }
+    }
+    if low < n && pair_at(b, at + 6 * low) <= g then low else -1
+}
+
+// Check a list of classes.
+fn classes(mut s: Source, t: Table, at: int, glyphs: int) {
     spend(mut s, 2 * glyphs)
-    if s.why != "" then return List[int]()
-    var of = filled(glyphs, 0)
+    if s.why != "" then return
     let form = two_at(mut s, t, at)
     if form == 1 {
-        let first = two_at(mut s, t, at + 2)
         let n = two_at(mut s, t, at + 4)
         for i in 0..n {
             spend(mut s, 1)
-            let k = two_at(mut s, t, at + 6 + 2 * i)
-            if s.why != "" { break }
-            if first + i < glyphs { of[first + i] = k }
+            if two_at(mut s, t, at + 6 + 2 * i) < 0 || s.why != "" { break }
         }
     } else if form == 2 {
         var last: int = -1
@@ -99,18 +121,23 @@ fn classes(mut s: Source, t: Table, at: int, glyphs: int) -> List[int] {
             spend(mut s, 1)
             let a = two_at(mut s, t, at + 4 + 6 * i)
             let z = two_at(mut s, t, at + 6 + 6 * i)
-            let k = two_at(mut s, t, at + 8 + 6 * i)
-            if a <= last || z < a { wrong(mut s) }
+            if two_at(mut s, t, at + 8 + 6 * i) < 0 || a <= last || z < a { wrong(mut s) }
             if s.why != "" { break }
-            for g in a..z + 1 {
-                if g < glyphs { of[g] = k }
-            }
             last = z
         }
     } else {
         wrong(mut s)
     }
-    of
+}
+
+// A glyph's class in a checked list, which stands at this place in the file.
+fn class_in(b: List[byte], at: int, g: int) -> int {
+    if pair_at(b, at) == 1 {
+        let i = g - pair_at(b, at + 2)
+        return if i >= 0 && i < pair_at(b, at + 4) then pair_at(b, at + 6 + 2 * i) else 0
+    }
+    let i = range_of(b, at + 4, pair_at(b, at + 2), g)
+    if i < 0 then 0 else pair_at(b, at + 8 + 6 * i)
 }
 
 fn sorts(mut f: Font, t: Table) {
@@ -119,25 +146,23 @@ fn sorts(mut f: Font, t: Table) {
     let glyph_classes = two_at(mut f.source, t, 4)
     let mark_classes = two_at(mut f.source, t, 10)
     let groups_at = if minor >= 2 then two_at(mut f.source, t, 12) else 0
-    var a = List[int]()
-    var b = List[int]()
-    var c = List[List[int]]()
-    if glyph_classes > 0 { a = classes(mut f.source, t, glyph_classes, f.glyphs) }
-    if mark_classes > 0 { b = classes(mut f.source, t, mark_classes, f.glyphs) }
+    var sets = List[int]()
+    if glyph_classes > 0 { classes(mut f.source, t, glyph_classes, f.glyphs) }
+    if mark_classes > 0 { classes(mut f.source, t, mark_classes, f.glyphs) }
     if groups_at > 0 {
         if two_at(mut f.source, t, groups_at) != 1 { wrong(mut f.source) }
         let n = two_at(mut f.source, t, groups_at + 2)
         for i in 0..n {
             let far = four_at(mut f.source, t, groups_at + 4 + 4 * i)
-            let set = coverage(mut f.source, t, groups_at + far, f.glyphs)
+            let _ = coverage(mut f.source, t, groups_at + far, f.glyphs)
             if f.source.why != "" { break }
-            (mut c).push(copy set.of)
+            (mut sets).push(t.start + groups_at + far)
         }
     }
     if f.source.why != "" then return
-    f.sort = a
-    f.attach = b
-    f.sets = c
+    if glyph_classes > 0 { f.sort = t.start + glyph_classes }
+    if mark_classes > 0 { f.attach = t.start + mark_classes }
+    f.sets = sets
 }
 
 fn positions(mut f: Font, t: Table) {
@@ -205,13 +230,14 @@ fn positions(mut f: Font, t: Table) {
 fn empty() -> Rule {
     Rule {
         kind: 0,
-        cover: List[int](),
-        one: List[int](),
-        two: List[int](),
+        at: 0,
+        cover: 0,
+        one: 0,
+        two: 0,
         rows: 0,
         across: 0,
-        cells: List[int](),
-        more: List[int](),
+        size: 0,
+        skip: -1,
     }
 }
 
@@ -232,29 +258,28 @@ fn paired(mut s: Source, t: Table, at: int, glyphs: int) -> Rule {
     let size = 2 * (bits(f1) + bits(f2))
     let skip = if f1 & 4 != 0 then 2 * bits(f1 & 3) else -1
     let covered = two_at(mut s, t, at + 2)
-    let c = coverage(mut s, t, at + covered, glyphs)
+    let count = coverage(mut s, t, at + covered, glyphs)
     if s.why != "" then return empty()
     var out = empty()
-    out.cover = copy c.of
+    out.at = t.start + at
+    out.cover = t.start + at + covered
+    out.size = size
+    out.skip = skip
     if form == 1 {
         out.kind = LISTED
-        if two_at(mut s, t, at + 8) < c.count { wrong(mut s) }
-        for i in 0..c.count {
+        out.rows = count
+        if two_at(mut s, t, at + 8) < count { wrong(mut s) }
+        for i in 0..count {
             let p = at + two_at(mut s, t, at + 10 + 2 * i)
             let n = two_at(mut s, t, p)
             if s.why != "" then return empty()
-            (mut out.one).push(out.cells.len)
-            (mut out.two).push(n)
             var last: int = -1
             for k in 0..n {
                 spend(mut s, 1)
                 let q = p + 2 + k * (2 + size)
                 let g = two_at(mut s, t, q)
-                let v = if skip < 0 then 0 else signed_at(mut s, t, q + 2 + skip)
-                if g <= last { wrong(mut s) }
+                if skip >= 0 && two_at(mut s, t, q + 2 + skip) < 0 || g <= last { wrong(mut s) }
                 if s.why != "" then return empty()
-                (mut out.cells).push(g)
-                (mut out.more).push(v)
                 last = g
             }
         }
@@ -263,25 +288,26 @@ fn paired(mut s: Source, t: Table, at: int, glyphs: int) -> Rule {
     out.kind = CLASSED
     let ones = two_at(mut s, t, at + 8)
     let twos = two_at(mut s, t, at + 10)
-    out.one = classes(mut s, t, at + ones, glyphs)
-    out.two = classes(mut s, t, at + twos, glyphs)
+    classes(mut s, t, at + ones, glyphs)
+    classes(mut s, t, at + twos, glyphs)
+    out.one = t.start + at + ones
+    out.two = t.start + at + twos
     out.rows = two_at(mut s, t, at + 12)
     out.across = two_at(mut s, t, at + 14)
     spend(mut s, out.rows * out.across)
     if s.why != "" then return empty()
+    if skip < 0 then return out
     for i in 0..out.rows * out.across {
-        (mut out.cells).push(if skip < 0 then 0 else signed_at(mut s, t, at + 16 + i * size + skip))
-        if s.why != "" then return empty()
+        if two_at(mut s, t, at + 16 + i * size + skip) < 0 || s.why != "" then return empty()
     }
     out
 }
 
-// Put the point an anchor names at the end of a list.
-fn anchor(mut s: Source, t: Table, at: int, mut to: List[int]) {
+// Check the point an anchor names.
+fn anchor(mut s: Source, t: Table, at: int) {
     let form = two_at(mut s, t, at)
     if form < 1 || form > 3 { wrong(mut s) }
-    (mut to).push(signed_at(mut s, t, at + 2))
-    (mut to).push(signed_at(mut s, t, at + 4))
+    if two_at(mut s, t, at + 2) < 0 || two_at(mut s, t, at + 4) < 0 { wrong(mut s) }
 }
 
 fn marked(mut s: Source, t: Table, at: int, glyphs: int) -> Rule {
@@ -291,13 +317,15 @@ fn marked(mut s: Source, t: Table, at: int, glyphs: int) -> Rule {
     let kinds = two_at(mut s, t, at + 6)
     let m = at + two_at(mut s, t, at + 8)
     let b = at + two_at(mut s, t, at + 10)
-    let mine = coverage(mut s, t, at + mine_at, glyphs)
-    let theirs = coverage(mut s, t, at + theirs_at, glyphs)
+    let _ = coverage(mut s, t, at + mine_at, glyphs)
+    let _ = coverage(mut s, t, at + theirs_at, glyphs)
     if s.why != "" then return empty()
     var out = empty()
     out.kind = MARKS
-    out.cover = copy mine.of
-    out.one = copy theirs.of
+    out.at = t.start + b
+    out.cover = t.start + at + mine_at
+    out.one = t.start + at + theirs_at
+    out.two = t.start + m
     out.across = kinds
     let n = two_at(mut s, t, m)
     for i in 0..n {
@@ -305,8 +333,7 @@ fn marked(mut s: Source, t: Table, at: int, glyphs: int) -> Rule {
         let k = two_at(mut s, t, m + 2 + 4 * i)
         if k >= kinds { wrong(mut s) }
         let far = two_at(mut s, t, m + 4 + 4 * i)
-        (mut out.two).push(k)
-        anchor(mut s, t, m + far, mut out.cells)
+        anchor(mut s, t, m + far)
         if s.why != "" then return empty()
     }
     out.rows = two_at(mut s, t, b)
@@ -314,13 +341,7 @@ fn marked(mut s: Source, t: Table, at: int, glyphs: int) -> Rule {
     if s.why != "" then return empty()
     for i in 0..out.rows * kinds {
         let far = two_at(mut s, t, b + 2 + 2 * i)
-        (mut out.more).push(if far > 0 then 1 else 0)
-        if far > 0 {
-            anchor(mut s, t, b + far, mut out.more)
-        } else {
-            (mut out.more).push(0)
-            (mut out.more).push(0)
-        }
+        if far > 0 { anchor(mut s, t, b + far) }
         if s.why != "" then return empty()
     }
     out
@@ -328,92 +349,100 @@ fn marked(mut s: Source, t: Table, at: int, glyphs: int) -> Rule {
 
 // What a rule says of a pair; with `fits` false it says nothing.
 struct Said {
-    fits: bool,
-    value: int,
+    pub(pkg) fits: bool,
+    pub(pkg) value: int,
 }
 
-fn said(r: Rule, a: int, b: int) -> Said {
-    let i = r.cover[a]
-    if i < 0 then return Said { fits: false, value: 0 }
+/// What a kerning rule must know of the first glyph of a pair: its class or its number in the list, or -1 if the rule is not about it.
+pub(pkg) fn first_of(f: Font, r: Rule, g: int) -> int {
+    let i = number_in(f.source.bytes, r.cover, g)
+    if i < 0 || r.kind == LISTED then i else class_in(f.source.bytes, r.one, g)
+}
+
+/// What it must know of the second one: its class. A rule by list asks for the glyph itself.
+pub(pkg) fn second_of(f: Font, r: Rule, g: int) -> int {
+    if r.kind == CLASSED then class_in(f.source.bytes, r.two, g) else 0
+}
+
+/// What a kerning rule says of a pair, with what it must know of both, `first` being at least 0, and the second glyph itself.
+pub(pkg) fn said(f: Font, r: Rule, first: int, second: int, g: int) -> Said {
     if r.kind == CLASSED {
-        let row = r.one[a]
-        let col = r.two[b]
-        if row >= r.rows || col >= r.across then return Said { fits: true, value: 0 }
-        return Said { fits: true, value: r.cells[row * r.across + col] }
+        if first >= r.rows || second >= r.across || r.skip < 0 then return Said { fits: true, value: 0 }
+        let at = r.at + 16 + (first * r.across + second) * r.size + r.skip
+        return Said { fits: true, value: signed_pair_at(f.source.bytes, at) }
     }
-    var low = r.one[i]
-    let end = low + r.two[i]
-    var high = end
+    let list = r.at + pair_at(f.source.bytes, r.at + 10 + 2 * first)
+    let n = pair_at(f.source.bytes, list)
+    let step = 2 + r.size
+    var low: int = 0
+    var high = n
     while low < high {
         let middle = (low + high) / 2
-        if r.cells[middle] < b {
+        if pair_at(f.source.bytes, list + 2 + middle * step) < g {
             low = middle + 1
         } else {
             high = middle
         }
     }
-    if low < end && r.cells[low] == b then return Said { fits: true, value: r.more[low] }
-    Said { fits: false, value: 0 }
+    let at = list + 2 + low * step
+    if low >= n || pair_at(f.source.bytes, at) != g then return Said { fits: false, value: 0 }
+    Said {
+        fits: true,
+        value: if r.skip < 0 then 0 else signed_pair_at(f.source.bytes, at + 2 + r.skip),
+    }
 }
 
 /// How much further apart, in units, one kerning lookup puts two glyphs that follow each other.
-pub(pkg) fn kern(l: Lookup, a: int, b: int) -> int {
+pub(pkg) fn kern(f: Font, l: Lookup, a: int, b: int) -> int {
     for r in l.rules {
-        let s = said(r, a, b)
+        let i = first_of(f, r, a)
+        if i < 0 { continue }
+        let s = said(f, r, i, second_of(f, r, b), b)
         if s.fits then return s.value
     }
     0
 }
 
-/// Mark, for each glyph, the kerning rules that can say something of a pair it begins and of one it ends: a bit for each, in the order they
-/// stand, or all bits if there are more than 60. Both lists hold a 0 for each glyph.
-pub(pkg) fn concerned(f: Font, mut begins: List[int], mut ends: List[int]) {
-    var n: int = 0
-    for l in f.kern { n += l.rules.len }
-    if n > 60 {
-        for g in 0..f.glyphs {
-            begins[g] = 1
-            ends[g] = 1
-        }
-        return
-    }
-    var bit: int = 1
-    for l in f.kern {
-        for r in l.rules {
-            for g in 0..f.glyphs {
-                if r.cover[g] >= 0 { begins[g] = begins[g] | bit }
-                // A rule by class answers for every second glyph, if only with 0, and then the rules after it are not asked.
-                if r.kind == CLASSED { ends[g] = ends[g] | bit }
-            }
-            if r.kind == LISTED {
-                for g in r.cells {
-                    if g < f.glyphs { ends[g] = ends[g] | bit }
-                }
-            }
-            bit = bit * 2
+/// Mark the glyphs that some pair of a rule by list ends in, with this bit. The list has an entry for each glyph.
+pub(pkg) fn ended(f: Font, r: Rule, bit: int, mut ends: List[u16]) {
+    if r.kind != LISTED then return
+    for i in 0..r.rows {
+        let list = r.at + pair_at(f.source.bytes, r.at + 10 + 2 * i)
+        for k in 0..pair_at(f.source.bytes, list) {
+            let g = pair_at(f.source.bytes, list + 2 + k * (2 + r.size))
+            if g < ends.len { ends[g] = (ends[g] as int | bit) as u16 }
         }
     }
+}
+
+/// Whether a rule is by class. Such a rule answers for every second glyph, if only with 0, and then the rules after it are not asked.
+pub(pkg) fn is_classed(r: Rule) -> bool {
+    r.kind == CLASSED
+}
+
+// A glyph's sort: 1 for a letter, 3 for a mark.
+fn sort_of(f: Font, g: int) -> int {
+    if f.sort == 0 then 0 else class_in(f.source.bytes, f.sort, g)
 }
 
 /// Whether a glyph is a mark, which stands on the letter before it.
 pub(pkg) fn is_mark(f: Font, g: int) -> bool {
-    f.sort.len > 0 && f.sort[g] == 3
+    sort_of(f, g) == 3
 }
 
 /// Whether a lookup passes over a glyph as if it were not there.
 pub(pkg) fn unseen(f: Font, l: Lookup, g: int) -> bool {
-    if f.sort.len == 0 then return false
-    let k = f.sort[g]
+    let k = sort_of(f, g)
     if k == 1 then return l.flag & 2 != 0
     if k == 2 then return l.flag & 4 != 0
     if k != 3 then return false
     if l.flag & 8 != 0 then return true
     if l.flag & 16 != 0 {
         if l.which >= f.sets.len then return true
-        return f.sets[l.which][g] < 0
+        return number_in(f.source.bytes, f.sets[l.which], g) < 0
     }
     let kind = l.flag >> 8
-    kind != 0 && (f.attach.len == 0 || f.attach[g] != kind)
+    kind != 0 && (f.attach == 0 || class_in(f.source.bytes, f.attach, g) != kind)
 }
 
 // Where a mark's origin goes, counted from the origin of the letter it stands on.
@@ -433,15 +462,22 @@ pub(pkg) fn spot(f: Font, letter: int, mark: int) -> Spot {
     var out = nowhere()
     for l in f.mark {
         for r in l.rules {
-            let i = r.cover[mark]
-            let j = r.one[letter]
-            if i < 0 || i >= r.two.len || j < 0 || j >= r.rows { continue }
-            let p = 3 * (j * r.across + r.two[i])
-            if r.more[p] == 0 { continue }
+            let i = number_in(f.source.bytes, r.cover, mark)
+            if i < 0 || i >= pair_at(f.source.bytes, r.two) { continue }
+            let j = number_in(f.source.bytes, r.one, letter)
+            if j < 0 || j >= r.rows { continue }
+            // The mark's class, and the place of its point; then that of the letter's point for this class.
+            let mine = r.two + 2 + 4 * i
+            let kind = pair_at(f.source.bytes, mine)
+            let far = pair_at(f.source.bytes, r.at + 2 + 2 * (j * r.across + kind))
+            if far == 0 { continue }
+            let point = r.two + pair_at(f.source.bytes, mine + 2)
             out = Spot {
                 found: true,
-                x: r.more[p + 1] - r.cells[2 * i],
-                y: r.more[p + 2] - r.cells[2 * i + 1],
+                x: signed_pair_at(f.source.bytes, r.at + far + 2) -
+                    signed_pair_at(f.source.bytes, point + 2),
+                y: signed_pair_at(f.source.bytes, r.at + far + 4) -
+                    signed_pair_at(f.source.bytes, point + 4),
             }
             break
         }

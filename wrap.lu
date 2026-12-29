@@ -62,11 +62,11 @@ fn may_end(c: Clusters, i: int) -> bool {
 }
 
 // The line that shows the clusters from `a` to before `b`, less the spaces at its end.
-fn line(f: sfnt.Font, size: int, even: int, c: Clusters, a: int, b: int) -> Line {
+fn line(f: sfnt.Font, q: Quick, size: int, even: int, c: Clusters, a: int, b: int) -> Line {
     var end = b
     while end > a && is_only(c, end - 1, SPACE) { end -= 1 }
     var p = pen(f, even)
-    for j in c.from[a]..c.from[end] { write(f, mut p, c.cps[j]) }
+    for j in c.from[a]..c.from[end] { write(f, q, mut p, c.cps[j]) }
     Line { from: c.byte[a], to: c.byte[end], width: across(f, size, p.units), missing: p.missing }
 }
 
@@ -86,7 +86,7 @@ pub fn lines(k: Book, face: int, s: str, width: int, most: int) -> List[Line] {
             var p = pen(k.fonts[k.faces[face].font], k.faces[face].even)
             while i < n && !is_end(c, i) {
                 if i > from && may_end(c, i) { may = i }
-                write_cluster(k.fonts[k.faces[face].font], mut p, c, i)
+                write_cluster(k.fonts[k.faces[face].font], k.quick[k.faces[face].font], mut p, c, i)
                 if !is_only(c, i, SPACE) &&
                     !fits(k.fonts[k.faces[face].font], size, p.units, width) {
                     over = true
@@ -102,7 +102,17 @@ pub fn lines(k: Book, face: int, s: str, width: int, most: int) -> List[Line] {
                 }
                 while i < n && is_only(c, i, SPACE) { i += 1 }
             }
-            (mut out).push(line(k.fonts[k.faces[face].font], size, k.faces[face].even, c, from, i))
+            (mut out).push(
+                line(
+                    k.fonts[k.faces[face].font],
+                    k.quick[k.faces[face].font],
+                    size,
+                    k.faces[face].even,
+                    c,
+                    from,
+                    i,
+                ),
+            )
             if i == n { break }
             // The character that ends a line belongs to it.
             from = if is_end(c, i) then i + 1 else i
@@ -118,35 +128,35 @@ struct Tail {
     first: List[int],
 }
 
-fn write_before(f: sfnt.Font, mut t: Tail, c: Clusters, i: int) {
+fn write_before(f: sfnt.Font, q: Quick, mut t: Tail, c: Clusters, i: int) {
     var j = c.from[i + 1] - 1
     while j >= c.from[i] {
         let cp = c.cps[j]
         j -= 1
-        if is_silent(cp) { continue }
-        let g = glyph_of(f, cp)
+        let g = look(f, q, cp)
+        if g < 0 { continue }
         if t.even >= 0 && is_digit(cp) {
             for l in 0..f.kern.len { t.first[l] = -1 }
             t.units += t.even
             continue
         }
         for l in 0..f.kern.len {
-            if sfnt.unseen(f, f.kern[l], g) { continue }
-            if t.first[l] >= 0 { t.units += sfnt.kern(f.kern[l], g, t.first[l]) }
+            if unseen(f, q, l, g) { continue }
+            if t.first[l] >= 0 { t.units += kern(f, q, l, g, t.first[l]) }
             t.first[l] = g
         }
-        if !sfnt.is_mark(f, g) { t.units += f.advance[g] }
+        if !is_mark(f, q, g) { t.units += advance_of(f, q, g) }
     }
 }
 
 // How wide a beginning, the sign for what was left out, and an end are together.
-fn joined(f: sfnt.Font, head: Pen, sign: List[int], tail: Tail) -> int {
+fn joined(f: sfnt.Font, q: Quick, head: Pen, sign: List[int], tail: Tail) -> int {
     var p = copied(head)
-    for cp in sign { write(f, mut p, cp) }
+    for cp in sign { write(f, q, mut p, cp) }
     var units = p.units + tail.units
     for l in 0..f.kern.len {
         if p.seen[l] >= 0 && tail.first[l] >= 0 {
-            units += sfnt.kern(f.kern[l], p.seen[l], tail.first[l])
+            units += kern(f, q, l, p.seen[l], tail.first[l])
         }
     }
     units
@@ -163,6 +173,7 @@ pub fn shorten(k: Book, face: int, s: str, width: int, where: int) -> str {
     region work {
         let kept = keep(
             k.fonts[k.faces[face].font],
+            k.quick[k.faces[face].font],
             k.faces[face].size,
             k.faces[face].even,
             s,
@@ -184,7 +195,7 @@ struct Kept {
     dots: bool,
 }
 
-fn keep(f: sfnt.Font, size: int, even: int, s: str, width: int, middle: bool) -> Kept {
+fn keep(f: sfnt.Font, q: Quick, size: int, even: int, s: str, width: int, middle: bool) -> Kept {
     let dots = glyph_of(f, 0x2026) == 0
     var sign = List[int]()
     let long = if dots then 3 else 1
@@ -193,12 +204,12 @@ fn keep(f: sfnt.Font, size: int, even: int, s: str, width: int, middle: bool) ->
     let n = c.from.len - 1
     var head = pen(f, even)
     var tail = Tail { units: 0, even: even, first: pen(f, even).seen }
-    if !fits(f, size, joined(f, head, sign, tail), width) then return Kept { head: -1, tail: s.len, dots: dots }
+    if !fits(f, size, joined(f, q, head, sign, tail), width) then return Kept { head: -1, tail: s.len, dots: dots }
     if !middle {
         var best: int = 0
         for i in 0..n - 1 {
-            write_cluster(f, mut head, c, i)
-            if !is_only(c, i, SPACE) && fits(f, size, joined(f, head, sign, tail), width) {
+            write_cluster(f, q, mut head, c, i)
+            if !is_only(c, i, SPACE) && fits(f, size, joined(f, q, head, sign, tail), width) {
                 best = i + 1
             }
         }
@@ -208,11 +219,11 @@ fn keep(f: sfnt.Font, size: int, even: int, s: str, width: int, middle: bool) ->
     var z = n
     while a < z {
         var more = copied(head)
-        write_cluster(f, mut more, c, a)
+        write_cluster(f, q, mut more, c, a)
         var longer = Tail { units: tail.units, even: even, first: copy tail.first }
-        write_before(f, mut longer, c, z - 1)
-        let first = fits(f, size, joined(f, more, sign, tail), width)
-        let last = fits(f, size, joined(f, head, sign, longer), width)
+        write_before(f, q, mut longer, c, z - 1)
+        let first = fits(f, size, joined(f, q, more, sign, tail), width)
+        let last = fits(f, size, joined(f, q, head, sign, longer), width)
         if !first && !last { break }
         if first && (head.units <= tail.units || !last) {
             head = more

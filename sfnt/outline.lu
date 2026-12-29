@@ -111,8 +111,8 @@ pub(pkg) fn outline(f: Font, g: int) -> Outline {
 
 // Start on a glyph: take its points, or, if it is made of parts, put it on the list and say so.
 fn begin(f: Font, mut o: Outline, mut stack: List[Making], depth: int, g: int) -> bool {
-    let low = f.place[g]
-    let high = f.place[g + 1]
+    let low = place(f, g)
+    let high = place(f, g + 1)
     if low == high then return false
     let m = Making {
         glyph: g,

@@ -241,32 +241,40 @@ fn laid(f: sfnt.Font, q: Quick, even: int, s: str, mut to: Shelf) -> bool {
             more -= 1
             if more > 0 { continue }
         }
+        // As in `swiftly`.
+        let slot = slot_of(cp)
         var g: int = 0
-        if cp < DIRECT {
-            g = q.glyph[cp]
-        } else if q.some[cp >> 8] {
-            g = if is_silent(cp) then -1 else glyph_of(f, cp)
+        var on: int = 0
+        if slot >= 0 {
+            g = q.glyph[slot] as int
+            if g == NONE { continue }
+            if q.how[slot] as int != PLAIN then return false
+            g += (slot + 1) * 65536
+            on = q.advance[slot] as int
+        } else {
+            g = look(f, q, cp)
+            if g < 0 { continue }
+            if !is_plain(f, q, g) then return false
+            on = advance_of(f, q, g)
         }
-        if g < 0 { continue }
-        if !q.plain[g] then return false
         var x = units
         if even >= 0 && is_digit(cp) {
-            x += sfnt.half(even - f.advance[g], 2)
+            x += sfnt.half(even - on, 2)
             units += even
             last = -1
             known = 128
         } else {
             if known < 128 && cp < 128 && q.apart.len > 0 {
-                units += q.apart[known * 128 + cp]
+                units += q.apart[known * 128 + cp] as int
             } else if last >= 0 {
                 units += pair(f, q, last, g)
             }
             x = units
-            units += f.advance[g]
+            units += on
             last = g
             known = if cp < 128 then cp else 128
         }
-        (mut to.line).push(g)
+        (mut to.line).push(g & NONE)
         (mut to.line_x).push(x)
         (mut to.line_y).push(0)
     }
@@ -324,7 +332,7 @@ fn put_line(
         }
         if !drawn {
             let left = x + sfnt.half(at(scale, here) + 64 * start, 256) + 1
-            let end = at(scale, here + k.fonts[c.font].advance[g]) + 64 * start
+            let end = at(scale, here + sfnt.advance(k.fonts[c.font], g)) + 64 * start
             var right = x + sfnt.half(end, 256) - 1
             if right <= left { right = left + 1 }
             put_box(mut dst, a, left, base, right, k.fonts[c.font], c.size, ink, mut t)
@@ -404,11 +412,8 @@ pub fn draw_cell(
             return
         }
     }
-    let g = if first < DIRECT {
-        k.quick[c.font].glyph[first]
-    } else {
-        glyph_of(k.fonts[c.font], first)
-    }
+    let i = look(k.fonts[c.font], k.quick[c.font], first)
+    let g = i & NONE
     let whole = 2 * (STRETCHED + columns - 1) + light
     if g > 0 && first >= 0x2591 && first <= 0x2593 {
         let shade = k.fonts[c.font].glyphs + first - 0x2591
@@ -416,12 +421,15 @@ pub fn draw_cell(
     } else if g > 0 &&
         first >= 0x2500 &&
         first <= 0x259f &&
-        k.fonts[c.font].advance[g] > 0 &&
+        sfnt.advance(k.fonts[c.font], g) > 0 &&
         k.fonts[c.font].ascent > k.fonts[c.font].descent {
         if put_glyph(mut dst, within, x, y, mut k, face, g, whole, ink, mut t) then return
-    } else if cluster.len == 1 && c.even < 0 && k.quick[c.font].plain[g] {
+    } else if cluster.len == 1 && c.even < 0 && is_plain(k.fonts[c.font], k.quick[c.font], i) {
         // It begins where a line of it does.
-        let far = at(scale_of(k.fonts[c.font], c.size), k.fonts[c.font].advance[g])
+        let far = at(
+            scale_of(k.fonts[c.font], c.size),
+            advance_of(k.fonts[c.font], k.quick[c.font], i),
+        )
         let start = sfnt.half(256 * wide - far, 128)
         let right = quarter_below(start)
         let way = 2 * (start - 4 * right) + light

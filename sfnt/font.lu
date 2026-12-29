@@ -1,6 +1,9 @@
 //! sfnt: from the bytes of a font file to numbers. docs/READING.md says what is checked, in what order, and what each fault
 //! is called. A font may come from anyone, so no byte is read before its place is known to exist, and `byte_at` is the only
 //! place that reads one.
+//!
+//! On opening, every table is read through and checked, and nothing of it is kept but where things stand in the file. What is asked later is looked
+//! up there. So an open font takes the bytes of its file, however many glyphs it has.
 
 // The file, and the first fault that was found in it: why, in which table, and where.
 struct Source {
@@ -19,16 +22,18 @@ struct Table {
     pub(pkg) size: int,
 }
 
-// A part of a lookup, spread out by glyph so that one look answers. What the lists hold depends on `kind`: layout.lu says.
+// A part of a lookup. The places are in the file; what stands there depends on `kind`: layout.lu says.
 struct Rule {
     pub(pkg) kind: int,
-    pub(pkg) cover: List[int],
-    pub(pkg) one: List[int],
-    pub(pkg) two: List[int],
+    pub(pkg) at: int,
+    pub(pkg) cover: int,
+    pub(pkg) one: int,
+    pub(pkg) two: int,
     pub(pkg) rows: int,
     pub(pkg) across: int,
-    pub(pkg) cells: List[int],
-    pub(pkg) more: List[int],
+    // How long a record is and where in it the value stands, or -1.
+    pub(pkg) size: int,
+    pub(pkg) skip: int,
 }
 
 // Rules of which the first that fits is used, and which marks they do not see.
@@ -51,21 +56,22 @@ pub(pkg) struct Font {
     pub(pkg) family: str,
     /// Tables that were broken and are not used.
     pub(pkg) dropped: List[str],
-    pub(pkg) advance: List[int],
-    pub(pkg) place: List[int],
     pub(pkg) glyf: Table,
     pub(pkg) cmap: Table,
-    // The characters: runs from `from` to `to`. With `far` below 0 the glyph is the character plus `move_by`; else it stands
-    // in the table, that far in, for the first of the run.
-    from: List[int],
-    to: List[int],
-    move_by: List[int],
-    far: List[int],
+    // The advances: only the first `full` glyphs have one of their own.
+    hmtx: Table,
+    full: int,
+    // Where each glyph's outline begins, in four bytes if `long`, else half of it in two.
+    loca: Table,
+    long: bool,
+    // The characters: how many runs, and where in `cmap` their list stands, in format 4 if `short`, else in format 12.
+    runs: int,
+    list: int,
     short: bool,
-    /// For each glyph 1 for a letter, 3 for a mark; empty if the font does not say.
-    pub(pkg) sort: List[int],
-    pub(pkg) attach: List[int],
-    pub(pkg) sets: List[List[int]],
+    // The classes of glyphs and of marks, as places in the file, or 0 if the font does not say; and its sets of marks.
+    sort: int,
+    attach: int,
+    sets: List[int],
     pub(pkg) kern: List[Lookup],
     pub(pkg) mark: List[Lookup],
 }
@@ -81,6 +87,20 @@ pub(pkg) fn half(n: int, d: int) -> int {
 fn byte_at(b: List[byte], at: int) -> int {
     if at < 0 || at >= b.len then return -1
     b[at] as int
+}
+
+// Two bytes of the file, whose place was checked when the font was opened.
+fn pair_at(b: List[byte], at: int) -> int {
+    byte_at(b, at) * 256 + byte_at(b, at + 1)
+}
+
+fn signed_pair_at(b: List[byte], at: int) -> int {
+    let v = pair_at(b, at)
+    if v > 32767 then v - 65536 else v
+}
+
+fn quad_at(b: List[byte], at: int) -> int {
+    pair_at(b, at) * 65536 + pair_at(b, at + 2)
 }
 
 // Note a fault, if it is the first.
@@ -160,18 +180,18 @@ fn nothing(take b: List[byte]) -> Font {
         tall: 0,
         family: "",
         dropped: List[str](),
-        advance: List[int](),
-        place: List[int](),
         glyf: none(),
         cmap: none(),
-        from: List[int](),
-        to: List[int](),
-        move_by: List[int](),
-        far: List[int](),
+        hmtx: none(),
+        full: 0,
+        loca: none(),
+        long: false,
+        runs: 0,
+        list: 0,
         short: false,
-        sort: List[int](),
-        attach: List[int](),
-        sets: List[List[int]](),
+        sort: 0,
+        attach: 0,
+        sets: List[int](),
         kern: List[Lookup](),
         mark: List[Lookup](),
     }
@@ -297,13 +317,8 @@ fn measures(mut f: Font, head: Table, maxp: Table, hhea: Table, hmtx: Table, loc
     if 4 * full + 2 * (f.glyphs - full) > hmtx.size {
         fault(mut f.source, "bad_table", "hmtx", hmtx.size)
     }
-    // After a fault there is no such number of glyphs to make room for.
     if f.source.why != "" {
         return
-    }
-    for g in 0..f.glyphs {
-        let of = if g < full then g else full - 1
-        (mut f.advance).push(two_at(mut f.source, hmtx, 4 * of))
     }
     let step = if long == 1 then 4 else 2
     if (f.glyphs + 1) * step > loca.size {
@@ -319,8 +334,25 @@ fn measures(mut f: Font, head: Table, maxp: Table, hhea: Table, hmtx: Table, loc
         }
         within(mut f.source, loca, g * step, v, last, f.glyf.size)
         if f.source.why != "" then return
-        (mut f.place).push(v)
         last = v
+    }
+    f.hmtx = copy hmtx
+    f.full = full
+    f.loca = copy loca
+    f.long = long == 1
+}
+
+/// How far a glyph moves on, in units.
+pub(pkg) fn advance(f: Font, g: int) -> int {
+    pair_at(f.source.bytes, f.hmtx.start + 4 * (if g < f.full then g else f.full - 1))
+}
+
+/// Where in `glyf` the outline of a glyph begins; of the one after the last, where the last ends.
+pub(pkg) fn place(f: Font, g: int) -> int {
+    if f.long {
+        quad_at(f.source.bytes, f.loca.start + 4 * g)
+    } else {
+        2 * pair_at(f.source.bytes, f.loca.start + 2 * g)
     }
 }
 
@@ -364,13 +396,6 @@ fn characters(mut f: Font) {
     }
 }
 
-fn run(mut f: Font, from: int, to: int, move_by: int, far: int) {
-    (mut f.from).push(from)
-    (mut f.to).push(to)
-    (mut f.move_by).push(move_by)
-    (mut f.far).push(far)
-}
-
 // Format 12.
 fn groups(mut f: Font, t: Table, at: int) {
     let n = four_at(mut f.source, t, at + 12)
@@ -384,14 +409,14 @@ fn groups(mut f: Font, t: Table, at: int) {
         let p = at + 16 + 12 * i
         let a = four_at(mut f.source, t, p)
         let z = four_at(mut f.source, t, p + 4)
-        let g = four_at(mut f.source, t, p + 8)
         if a <= last || z < a || z > 0x10ffff {
             fault(mut f.source, "bad_map", "cmap", p)
             return
         }
-        run(mut f, a, z, g - a, -1)
         last = z
     }
+    f.runs = n
+    f.list = at
 }
 
 // Format 4.
@@ -405,49 +430,73 @@ fn segments(mut f: Font, t: Table, at: int) {
         let p = at + 14 + 2 * i
         let z = two_at(mut f.source, t, p)
         let a = two_at(mut f.source, t, p + twice + 2)
-        let move_by = two_at(mut f.source, t, p + 2 * twice + 2)
-        let here = p + 3 * twice + 2
-        let far = two_at(mut f.source, t, here)
         if a <= last || z < a {
             fault(mut f.source, "bad_map", "cmap", p)
             return
         }
-        run(mut f, a, z, move_by, if far == 0 then -1 else here + far)
         last = z
+    }
+    f.runs = twice / 2
+    f.list = at
+}
+
+// The last and the first character of a run.
+fn run_ends(f: Font, i: int) -> int {
+    let p = f.cmap.start + f.list
+    if f.short {
+        pair_at(f.source.bytes, p + 14 + 2 * i)
+    } else {
+        quad_at(f.source.bytes, p + 20 + 12 * i)
+    }
+}
+
+fn run_begins(f: Font, i: int) -> int {
+    let p = f.cmap.start + f.list
+    if f.short {
+        pair_at(f.source.bytes, p + 16 + 2 * f.runs + 2 * i)
+    } else {
+        quad_at(f.source.bytes, p + 16 + 12 * i)
     }
 }
 
 /// The glyph of a character, or 0, the missing glyph.
 pub(pkg) fn glyph(f: Font, cp: int) -> int {
     var low: int = 0
-    var high = f.to.len
+    var high = f.runs
     // The first run that ends at or after the character is in low..high, if there is one.
     while low < high {
         let middle = (low + high) / 2
-        if f.to[middle] < cp {
+        if run_ends(f, middle) < cp {
             low = middle + 1
         } else {
             high = middle
         }
     }
-    if low >= f.to.len || f.from[low] > cp then return 0
-    var g = cp + f.move_by[low]
-    if f.far[low] >= 0 {
-        let at = f.far[low] + 2 * (cp - f.from[low])
-        if at + 2 > f.cmap.size then return 0
-        let p = f.cmap.start + at
-        let v = byte_at(f.source.bytes, p) * 256 + byte_at(f.source.bytes, p + 1)
-        if v == 0 then return 0
-        g = v + f.move_by[low]
+    if low >= f.runs then return 0
+    let from = run_begins(f, low)
+    if from > cp then return 0
+    if !f.short {
+        let g = quad_at(f.source.bytes, f.cmap.start + f.list + 24 + 12 * low) + cp - from
+        return if g < f.glyphs then g else 0
     }
-    if f.short { g = g % 65536 }
+    // Four lists follow each other: ends, beginnings, what is added, and how far on the glyphs of the run stand, if they do.
+    let here = f.list + 16 + 6 * f.runs + 2 * low
+    let far = pair_at(f.source.bytes, f.cmap.start + here)
+    var g = cp
+    if far > 0 {
+        let at = here + far + 2 * (cp - from)
+        if at + 2 > f.cmap.size then return 0
+        g = pair_at(f.source.bytes, f.cmap.start + at)
+        if g == 0 then return 0
+    }
+    g = (g + pair_at(f.source.bytes, f.cmap.start + f.list + 16 + 4 * f.runs + 2 * low)) % 65536
     if g < f.glyphs then g else 0
 }
 
 /// Say for each 256 characters whether the font has any of them. The list has an entry for all of Unicode.
 pub(pkg) fn blocks(f: Font, mut some: List[bool]) {
-    for i in 0..f.to.len {
-        for block in f.from[i] >> 8..(f.to[i] >> 8) + 1 {
+    for i in 0..f.runs {
+        for block in run_begins(f, i) >> 8..(run_ends(f, i) >> 8) + 1 {
             if block < some.len { some[block] = true }
         }
     }

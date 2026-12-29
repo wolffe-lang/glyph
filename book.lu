@@ -53,26 +53,34 @@ struct Face {
     cell: Cells,
 }
 
-// What a font says, laid out so that measuring a text looks things up and searches for nothing. A list of 100,000 names is measured at once.
+// What a font says of the characters that most text is made of, so that measuring searches for nothing: a list of 100,000 names is measured at
+// once. It is as large for a font of 60,000 glyphs as for one of 60. line.lu says which characters have a slot here; the lists have an entry for
+// each slot, `first` and `second` one for each slot and kerning rule. All other characters are looked up in the file.
 struct Quick {
-    // The glyph of each character below DIRECT, or -1 for one that takes no room.
-    glyph: List[int],
+    // The glyph, or NONE for a character that takes no room.
+    glyph: List[u16],
+    advance: List[u16],
+    // PLAIN if it is no mark and every kerning lookup sees it, or MARK, or 0.
+    how: List[byte],
+    // A bit for every kerning lookup that passes over it.
+    over: List[u16],
+    // A bit for every kerning rule that can say something of a pair it begins, and of one it ends.
+    begins: List[u16],
+    ends: List[u16],
+    // For each kerning lookup the number of its first rule, all rules counted on.
+    starts: List[int],
+    // What each kerning rule must know of it as the first of a pair, or NONE, and as the second.
+    first: List[u16],
+    second: List[u16],
+    // How many kerning rules there are, or 0 if there are too many for these lists, which are empty then.
+    rules: int,
     // For each 256 characters, whether any of them may be other than missing.
     some: List[bool],
-    // For each glyph, whether it is no mark and every kerning lookup sees it.
-    plain: List[bool],
-    // For each glyph a bit for every kerning rule that can say something of a pair it begins, and of one it ends. With more rules than
-    // bits, all are set.
-    begins: List[int],
-    ends: List[int],
-    // The advances of the characters below 128 and, at a pair's first times 128 plus its second, their kerning. Empty if one of them
-    // is not plain.
-    advance: List[int],
-    apart: List[int],
+    // At a pair's first character times 128 plus its second, their kerning. Empty if one of these 128 is not plain.
+    apart: List[i16],
+    // The same for two small or capital letters of Greek, then of Cyrillic: `near_of` says where. Empty without kerning.
+    near: List[i16],
 }
-
-// Greek, Cyrillic, Vietnamese and punctuation are below it.
-const DIRECT: int = 0x2100
 
 /// The fonts and sizes of a program.
 pub struct Book {
@@ -100,8 +108,7 @@ pub fn end_book(take k: Book) {
 
 /// Take in a font from the bytes of its file, and answer its number.
 pub fn read_font(mut k: Book, take b: List[byte]) -> int ! FontError {
-    let f = sfnt.read(take b)
-    match f.source.why {
+    match take_in(mut k, take b) {
         "" => {},
         "collection" => return collection,
         "cff_outlines" => return cff_outlines,
@@ -112,21 +119,47 @@ pub fn read_font(mut k: Book, take b: List[byte]) -> int ! FontError {
         "bad_map" => return bad_map,
         _ => return not_a_font,
     }
-    (mut k.quick).push(quick_of(f))
-    (mut k.fonts).push(f)
     k.fonts.len - 1
 }
 
 /// Take in a font from a file. Nothing but this call touches the disk.
 pub fn open_font(mut k: Book, path: str) -> int ! OpenError {
-    let b = fs.read_bytes(path) else |e| {
-        match e {
-            not_found => return not_found,
-            denied => return denied,
-            _ => return io,
+    var trouble: int = 0
+    region work {
+        let b = fs.read_bytes(path) else |e| {
+            trouble = match e {
+                not_found => 1,
+                denied => 2,
+                _ => 3,
+            }
+            List[byte]()
+        }
+        if trouble == 0 && take_in(mut k, take b) != "" { trouble = 4 }
+    }
+    match trouble {
+        0 => {},
+        1 => return not_found,
+        2 => return denied,
+        3 => return io,
+        _ => return bad_font,
+    }
+    k.fonts.len - 1
+}
+
+// Put a font in the book if nothing is wrong with it, and answer what is. A font that goes from call to call leaves a copy of its file behind each
+// time, so it is made in a region, and the book gets one copy.
+fn take_in(mut k: Book, take b: List[byte]) -> str {
+    var why = ""
+    region work {
+        let f = sfnt.read(take b)
+        why = copy f.source.why
+        if why == "" {
+            let q = quick_of(f)
+            (mut k.quick).push(copy q)
+            (mut k.fonts).push(copy f)
         }
     }
-    read_font(mut k, take b) else |_| { return bad_font }
+    why
 }
 
 /// What is wrong with the bytes of a font.
@@ -162,7 +195,7 @@ pub fn even_digits(mut k: Book, face: int) -> int {
     let c = copy k.faces[face]
     var widest: int = 0
     for cp in 48..58 {
-        let a = k.fonts[c.font].advance[glyph_of(k.fonts[c.font], cp)]
+        let a = sfnt.advance(k.fonts[c.font], glyph_of(k.fonts[c.font], cp))
         if a > widest { widest = a }
     }
     number_of(mut k, c.font, c.size, widest)
@@ -178,7 +211,7 @@ fn number_of(mut k: Book, font: int, size: int, even: int) -> int {
 }
 
 fn cell_of(f: sfnt.Font, size: int) -> Cells {
-    let wide = place(f, size, f.advance[glyph_of(f, 48)])
+    let wide = place(f, size, sfnt.advance(f, glyph_of(f, 48)))
     let high = place(f, size, f.ascent - f.descent)
     let base = place(f, size, f.ascent)
     Cells { wide: if wide < 1 then 1 else wide, high: if high < 1 then 1 else high, base: base }
