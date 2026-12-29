@@ -52,6 +52,18 @@ Table layouts are those of the OpenType specification. This page says what is ch
   - The work is counted: glyphs times two for each pair, mark or class list made, and one for every record looked at. Above 4,194,304 the table is dropped: a small file can point many times at the same bytes.
 - `name`: the family, name 16 or else 1, of platform 3 (encoding 1 or 10) or 0, language 0x0409 before others, else the first. A broken half of a character is U+FFFD.
 
+## What an open font holds
+
+The bytes of its file, and the places in it that the steps above found. Advances, outlines, characters, kerning and marks are looked up in the bytes
+when they are asked for, by halving in the lists that are sorted, so nothing is held for each glyph of the font.
+
+Beside the file there is one table for 1,697 characters that most text is made of: Latin, Greek, Cyrillic, Vietnamese and punctuation. It has their
+glyphs and advances and what the kerning rules must know of them, the kerning of all pairs of ASCII, and that of the pairs of Greek and of Cyrillic
+letters. Without kerning it takes 45 KiB, with the five rules of Inter 105. Every other character is right too, but measured more slowly. A font
+with more than twelve kerning rules has its kerning looked up for all characters but ASCII.
+
+The rows `hold` open a font a hundred times and allow each at most 160 KiB beyond its file; one of them has 60,000 glyphs.
+
 ## An outline
 
 The bytes of a glyph are those between its two places in `loca`; no bytes means no outline. A read outside them is `bad_glyph`, at the place in `glyf`.
