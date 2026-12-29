@@ -90,6 +90,7 @@ draw.fuzz
 draw.large
 draw.scratch
 count.cell
+count.line
 count.said
 peak.said
 cells.again

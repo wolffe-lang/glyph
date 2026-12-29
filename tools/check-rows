@@ -38,9 +38,13 @@ WORK = ROOT / ".work" / "rows"
 SECONDS = 300
 FUZZ = 2000
 PROGRAMS = ("read", "lines", "drawing", "counting")
-# The most instructions that a terminal's cell may take, all but its pixels, when its picture is there: the row `count.cell`. A screen has 26,880.
-# About an eighth more than it takes, on each kind of processor. It took 727 and 852 while every cell looked for its picture anew.
-STEPS = {"darwin": 560, "linux": 680}
+# The most instructions that a letter may take, all but its pixels, when its picture is there: in a terminal's cell, of which a screen has 26,880,
+# and in a line. A cell has about an eighth more than it takes, on each kind of processor. It took 727 and 852 while every cell looked for its
+# picture anew. A line has 3 in 100 more and no greater room, since a needless call for each letter is 4 in 100.
+COUNTS = {
+    "count.cell": ("cells", "a cell", {"darwin": 560, "linux": 680}),
+    "count.line": ("lines", "a letter of a line", {"darwin": 624, "linux": 716}),
+}
 # What `/usr/bin/time -l` may say, and what tools/steps.py must make of it: the row `count.said`. macOS leaves out a processor's counter that is 0.
 PLAIN = "        0.01 real         0.00 user         0.00 sys\n             1294336  maximum resident set size\n                 233  page reclaims\n"
 RETIRED, CYCLES = "            11508157  instructions retired\n", "             7239566  cycles elapsed\n"
@@ -428,7 +432,7 @@ def rows():
         asks = [f"font {name} {64 * reader.Font(fonts[name]).em}", f"kerned {spelled(''.join(letters))}", *(x.split(": ")[0] for x in said if x.startswith("shape"))]
         out[f"outside.{name}"] = ("lines", asks, False, said)
     # On the release build only; tools/steps.py counts.
-    out["count.cell"] = ("counting", [], False, {})
+    out |= {name: ("counting", [], False, {}) for name in COUNTS}
     # Of the measuring itself: these need no engine and run once.
     out["count.said"] = ("said", [], False, {})
     out["peak.said"] = ("said", [], False, {})
@@ -579,8 +583,9 @@ def main():
             continue
         if program == "counting":
             if "native" in engines:
+                what, one, most = COUNTS[name][0], COUNTS[name][1], COUNTS[name][2][sys.platform]
                 try:
-                    each = steps.steps(["./main.bin", str(ROOT / "fonts/jetbrains-mono/JetBrainsMono-Regular.ttf")], WORK / program) / 320
+                    each = steps.steps(["./main.bin", str(ROOT / "fonts/jetbrains-mono/JetBrainsMono-Regular.ttf"), what], WORK / program) / 320
                 except steps.NotCounted as e:
                     skipped.append(f"{name} native: {e}")
                     continue
@@ -589,10 +594,10 @@ def main():
                     failures.append(f"{name} native: {e}")
                     continue
                 ran += 1
-                if each > STEPS[sys.platform]:
-                    failures.append(f"{name} native: a cell takes {each:.0f} instructions, more than {STEPS[sys.platform]}")
+                if each > most:
+                    failures.append(f"{name} native: {one} takes {each:.0f} instructions, more than {most}")
                 else:
-                    print(f"PASS {name} native a cell takes {each:.0f} instructions, at most {STEPS[sys.platform]}, counted by {steps.COUNTER}")
+                    print(f"PASS {name} native {one} takes {each:.0f} instructions, at most {most}, counted by {steps.COUNTER}")
             continue
         (WORK / program / f"{name}.asks").write_text("\n".join(asks) + "\n")
         want = second_opinion(name, program, asks, fonts)

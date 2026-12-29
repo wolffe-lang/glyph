@@ -1,5 +1,5 @@
-//! Draws a few rows of a terminal's cells, all but the pixels, between two marks: `main FONT TURNS`. The instructions between them are counted
-//! by tools/steps.py. Every picture is made before the first mark.
+//! Draws four rows of 80 letters, all but the pixels, between two marks: `main FONT cells|lines TURNS`, as a terminal's cells or as lines. The
+//! instructions between them are counted by tools/steps.py. Every picture is made before the first mark.
 
 use glyph
 use pigment
@@ -23,6 +23,29 @@ fn put_cells(mut dst: pigment.Bitmap, a: pigment.Area, mut k: glyph.Book, face: 
     }
 }
 
+fn put_lines(mut dst: pigment.Bitmap, a: pigment.Area, mut k: glyph.Book, face: int, line: str) {
+    let ink = pigment.rgb(205, 214, 244)
+    for row in 0..4 {
+        let r = glyph.draw(mut dst, a, 0, row * 18 + 13, mut k, face, line[0..80], ink)
+        assert(r.w > 0)
+    }
+}
+
+fn put(
+    what: str,
+    mut dst: pigment.Bitmap,
+    a: pigment.Area,
+    mut k: glyph.Book,
+    face: int,
+    line: str,
+) {
+    if what == "lines" {
+        put_lines(mut dst, a, mut k, face, line)
+    } else {
+        put_cells(mut dst, a, mut k, face, line)
+    }
+}
+
 fn main() -> int {
     let args = env_args()
     var k = glyph.book()
@@ -31,12 +54,12 @@ fn main() -> int {
     var dst = pigment.bitmap(640, 80, pigment.BGRX) else |_| { return 1 }
     let none = pigment.clipped(pigment.area(dst), pigment.rect(0, 0, 0, 0))
     let line = "The quick brown fox jumps over the lazy dog, twice; Report draft 7 (copy) of 2026-12-27.tar.gz && "
-    put_cells(mut dst, none, mut k, face, line)
-    let turns = args[1].to_int() else 1
+    put(args[1], mut dst, none, mut k, face, line)
+    let turns = args[2].to_int() else 1
     mark("from")
-    for i in 0..turns { put_cells(mut dst, none, mut k, face, line) }
+    for i in 0..turns { put(args[1], mut dst, none, mut k, face, line) }
     mark("to")
-    print("cells {turns * 320}")
+    print("letters {turns * 320}")
     pigment.end_bitmap(take dst)
     glyph.end_book(take k)
     0
