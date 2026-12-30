@@ -21,6 +21,8 @@ line.text
 line.lines
 line.shorten
 line.small
+line.heaped
+line.heaped.small
 steady
 open
 line.random

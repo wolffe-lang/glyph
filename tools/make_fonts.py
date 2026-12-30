@@ -342,6 +342,15 @@ def counted():
     return file(tables(cmap=cmap((3, 1, map4(LETTERS | {0x30 + i: g for i, g in enumerate(of)})))))
 
 
+def heaped():
+    """Kerning at its limits: three lookups that each move a pair as far as a number of 16 bits goes, in Latin, Greek and Cyrillic letters. In the
+    fourth lookup the o is of class 65,535, for which there is no row: the pair is as far apart as without it, and the rule after it is not asked."""
+    far = lookup(2, 0, pairs1({1: {4: -32768}, 4: {1: 32767}, 17: {17: -32768}}))
+    last = lookup(2, 0, pairs2([1, 2, 3, 4], {2: 65535, 3: 1}, {2: 1, 3: 65535, 4: 1}, [[0, -10], [0, 40]]), pairs1({2: {3: -100, 4: -100}, 3: {2: -7}}))
+    more = {0x391: 1, 0x3B1: 2, 0x3A9: 17, 0x410: 1, 0x412: 4, 0x430: 2, 0x441: 3, 0x4E2D: 3, 0x4E2E: 2}
+    return file(tables(GPOS=gpos([("kern", [0, 1, 2, 3])], [far, far, far, last]), cmap=cmap((3, 1, map4(LETTERS | more)))))
+
+
 def large():
     """A square of 32,767 units at A; the same with an advance of 1 at U+2500, so that a cell stretches it 32,767 times; half a cell at U+2501
     and U+2592; and a line of 32,767 by 1 at the hyphen."""
