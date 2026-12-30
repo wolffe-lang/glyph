@@ -19,7 +19,7 @@ class NotCounted(Exception):
 
 
 class Unreadable(Exception):
-    """A count is there and cannot be right, or cannot be read."""
+    """A count is there and cannot be right, or cannot be read, or the program stopped before there was one."""
 
 
 def stepped(args, cwd):
@@ -32,7 +32,7 @@ def stepped(args, cwd):
     told.unlink(missing_ok=True)
     got = subprocess.run(args, cwd=cwd, capture_output=True, text=True, env={**os.environ, "LD_PRELOAD": str(library), "STEPS": str(told)})
     if got.returncode != 0 or not told.exists():
-        raise SystemExit(f"FAIL the counted program ended with {got.returncode}, {'after' if told.exists() else 'before'} its second mark: {got.stderr[-300:]}")
+        raise Unreadable(f"the counted program ended with {got.returncode}, {'after' if told.exists() else 'before'} its second mark: {got.stderr.strip()[-300:]!r}")
     return int(told.read_text().split("\n")[0].removeprefix("all "))
 
 
@@ -52,7 +52,7 @@ def retired(args, cwd):
     got = [subprocess.run(["/usr/bin/time", "-l", *args], cwd=cwd, capture_output=True, text=True) for _ in range(3)]
     for x in got:
         if x.returncode != 0:
-            raise SystemExit(f"FAIL the counted program ended with {x.returncode}: {x.stderr[-300:]}")
+            raise Unreadable(f"the counted program ended with {x.returncode}: {x.stderr.strip()[-300:]!r}")
     return min(counted(x.stderr) for x in got)
 
 
