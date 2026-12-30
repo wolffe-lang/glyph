@@ -130,7 +130,7 @@ name = "begin a line with what closes a word"
 file = "wrap.lu"
 within = "fn may_end("
 edits = [["if closes(next) then return false", ""]]
-red = ["line.lines", "line.random"]
+red = ["cache.same", "draw.random", "draw.small", "line.heaped", "line.lines", "line.random", "line.shorten", "line.text", "open", "picture.missing", "picture.small.missing", "width", "width.small"]
 
 [[plant]]
 name = "forget how wide the ellipsis is"
@@ -146,7 +146,7 @@ name = "cut between the characters of a cluster"
 file = "line.lu"
 within = "fn clusters("
 edits = [["if unicode.gb_boundary(mut st, cp) {", "if unicode.gb_boundary(mut st, cp) || cp > 0 {"]]
-red = ["cache.same", "draw.fuzz", "draw.random", "draw.small", "even.*", "line.*", "picture.small.cells"]
+red = ["cache.same", "draw.fuzz", "draw.random", "draw.small", "even.*", "line.Inter-Regular", "line.Inter-SemiBold", "line.JetBrainsMono-Bold", "line.JetBrainsMono-BoldItalic", "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "picture.small.cells"]
 
 [[plant]]
 name = "read a font's byte somewhere else"
@@ -213,14 +213,14 @@ name = "say that no listed pair ends in any glyph"
 file = "sfnt/layout.lu"
 within = "pub(pkg) fn ended("
 edits = [["if g < ends.len { ends[g] = (ends[g] as int | bit) as u16 }", ""]]
-red = ["cache.same", "draw.fuzz", "draw.random", "draw.scratch", "draw.small", "even.Inter-SemiBold", "even.small", "line.Inter-Regular", "line.Inter-SemiBold", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "outside.Inter-Regular", "outside.Inter-SemiBold", "picture.inter.signs", "picture.kerned", "picture.small.letters", "picture.small.unfitted", "width", "width.small"]
+red = ["cache.same", "draw.fuzz", "draw.random", "draw.scratch", "draw.small", "even.Inter-SemiBold", "even.small", "line.Inter-Regular", "line.Inter-SemiBold", "line.heaped", "line.heaped.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "outside.Inter-Regular", "outside.Inter-SemiBold", "picture.inter.signs", "picture.kerned", "picture.small.letters", "picture.small.unfitted", "width", "width.small"]
 
 [[plant]]
 name = "take all characters without a slot for missing"
 file = "line.lu"
 within = "fn look("
 edits = [["if q.some[cp >> 8] {", "if cp < 0 {"]]
-red = ["cache.same", "draw.large", "draw.random", "picture.cells.13", "picture.cells.26", "picture.shades", "width", "width.small"]
+red = ["cache.same", "draw.large", "draw.random", "line.heaped", "line.heaped.small", "picture.cells.13", "picture.cells.26", "picture.shades", "width", "width.small"]
 
 [[plant]]
 name = "draw a glyph upside down"
@@ -533,28 +533,28 @@ name = "take a first glyph that a rule is not about for one of its class 0"
 file = "sfnt/layout.lu"
 within = "pub(pkg) fn first_of("
 edits = [["i < 0 || r.kind == LISTED", "r.kind == LISTED"]]
-red = ["cache.same", "cut", "draw.random", "draw.small", "even.accents", "even.small", "fuzz", "fuzz.small", "line.Inter-Regular", "line.Inter-SemiBold", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "outside.Inter-Regular", "outside.Inter-SemiBold", "picture.inter.19", "picture.scripts", "picture.small.accents", "read.digits", "read.old", "read.plain", "width", "width.small"]
+red = ["cache.same", "cut", "draw.random", "draw.small", "even.accents", "even.small", "fuzz", "fuzz.small", "line.Inter-Regular", "line.Inter-SemiBold", "line.heaped", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "outside.Inter-Regular", "outside.Inter-SemiBold", "picture.inter.19", "picture.scripts", "picture.small.accents", "read.digits", "read.old", "read.plain", "width", "width.small"]
 
 [[plant]]
 name = "miss the last range of a list"
 file = "sfnt/layout.lu"
 within = "fn range_of("
 edits = [["var high = n", "var high = n - 1"]]
-red = ["cache.same", "cut", "draw.random", "draw.small", "even.accents", "even.small", "fuzz", "fuzz.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "picture.small.accents", "picture.small.quarters", "read.digits", "read.old", "read.plain", "width", "width.small"]
+red = ["cache.same", "cut", "draw.random", "draw.small", "even.accents", "even.small", "fuzz", "fuzz.small", "line.heaped", "line.heaped.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "picture.small.accents", "picture.small.quarters", "read.digits", "read.old", "read.plain", "width", "width.small"]
 
 [[plant]]
 name = "miss the first pair of each list"
 file = "sfnt/layout.lu"
 within = "pub(pkg) fn said("
 edits = [["var low: int = 0", "var low: int = 1"]]
-red = ["cache.same", "cut", "draw.random", "draw.scratch", "draw.small", "even.small", "fuzz", "fuzz.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "outside.Inter-Regular", "outside.Inter-SemiBold", "picture.small.unfitted", "read.Inter-Regular", "read.Inter-SemiBold", "read.digits", "read.old", "read.plain", "width", "width.small"]
+red = ["cache.same", "cut", "draw.random", "draw.scratch", "draw.small", "even.small", "fuzz", "fuzz.small", "line.heaped", "line.heaped.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "outside.Inter-Regular", "outside.Inter-SemiBold", "picture.small.unfitted", "read.Inter-Regular", "read.Inter-SemiBold", "read.digits", "read.old", "read.plain", "width", "width.small"]
 
 [[plant]]
 name = "ask the rules by list nothing where both characters have a slot"
 file = "line.lu"
 within = "fn kern_in("
 edits = [["if can & 1 == 1 {", "if can & 1 == 1 && sfnt.is_classed(f.kern[lookup].rules[i]) {"]]
-red = ["cache.same", "draw.fuzz", "draw.random", "draw.scratch", "draw.small", "even.Inter-SemiBold", "even.small", "line.Inter-Regular", "line.Inter-SemiBold", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "outside.Inter-Regular", "outside.Inter-SemiBold", "picture.inter.signs", "picture.kerned", "picture.small.letters", "picture.small.unfitted", "width", "width.small"]
+red = ["cache.same", "draw.fuzz", "draw.random", "draw.scratch", "draw.small", "even.Inter-SemiBold", "even.small", "line.Inter-Regular", "line.Inter-SemiBold", "line.heaped", "line.heaped.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "outside.Inter-Regular", "outside.Inter-SemiBold", "picture.inter.signs", "picture.kerned", "picture.small.letters", "picture.small.unfitted", "width", "width.small"]
 
 [[plant]]
 name = "take the kerning of Greek for that of Cyrillic"
@@ -568,7 +568,7 @@ name = "take the missing glyph to be as wide as a space"
 file = "line.lu"
 within = "fn look("
 edits = [["(LACKING + 1) * 65536", "33 * 65536"]]
-red = ["cache.same", "draw.random", "draw.small", "line.lines", "line.shorten", "line.text", "picture.missing", "width", "width.small"]
+red = ["cache.same", "draw.random", "draw.small", "line.heaped", "line.lines", "line.shorten", "line.text", "picture.missing", "width", "width.small"]
 
 [[plant]]
 name = "write down a sum of kerning that does not fit"
