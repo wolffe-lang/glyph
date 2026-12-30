@@ -524,6 +524,13 @@ def rows():
         asked += [f"scene reach.{size}.{ord(letter)}@", "picture 160 110 BGRX #808080", f"font {name} {size}", "ink #ffffff"]
         asked += [on(9, 9, 1, "#000000", letter * 7), on(9, 44, 1, "#000000", letter * 7), on(9, 79, 1, "#400000", letter * 2), "mixed", "stats"]
     out["cells.on.reach"] = ("drawing", asked, False, {})
+    # A table that is there for other colours: only the paper is another, only the ink, or both. The short run must not take it and the long one after it
+    # must mix it anew. Both must show their own colours, letter and paper: only the pictures are compared.
+    asked = []
+    for i, (ink, paper) in enumerate((("#ffffff", "#602010"), ("#20ff40", "#000000"), ("#102030", "#e0e0a0"))):
+        asked += [f"scene colours.{i}@", "picture 70 60 BGRX #808080", f"font {mono} 832", "ink #ffffff", on(2, 2, 1, "#000000", "Wgy@Mx"),
+                  f"ink {ink}", on(2, 21, 1, paper, "Mgy"), on(2, 40, 1, paper, "Wgy@Mx")]
+    out["cells.on.colours"] = ("drawing", asked, False, {})
     # Who mixes the table: runs of 5, 6 and 7; the same colours in another face, size and format; only one of the two colours another.
     pairs = (("#ffffff", "#000000"), ("#ffffff", "#000001"), ("#fffffe", "#000001"), ("#000000", "#ffffff"))
     asked = ["scene table@", "picture 100 30 BGRX #336699", f"font {mono} 832"]

@@ -91,6 +91,7 @@ cells.on
 cells.on.small
 cells.on.edges
 cells.on.reach
+cells.on.colours
 cells.on.table
 cells.on.short
 cells.on.random
