@@ -108,9 +108,10 @@ fn place_of(mut s: Shelf, face: int, glyphs: int, g: int, way: int) -> int {
     s.groups[group] + g % GROUP * WAYS + way
 }
 
-// Where `cells` tells of a character.
+// Where `cells` tells of a character: one of ASCII, or a line, block or shade, U+2500 to U+259F.
 fn cell_at(face: int, ch: int, light: int) -> int {
-    4 * (ASCII * face + ch) + 2 * light
+    let own = if ch < ASCII then ch else ASCII + ch - 0x2500
+    4 * ((ASCII + 0xa0) * face + own) + 2 * light
 }
 
 fn note_cell(mut s: Shelf, at: int, place: int, right: int) {

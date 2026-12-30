@@ -437,6 +437,12 @@ fn character_at(part: List[byte], i: int) -> int {
     n
 }
 
+// Remember the picture of a line, block or shade. It begins in its cell's corner.
+fn note_block(mut k: Book, known: int, face: int, g: int, way: int) {
+    let place = place_of(mut k.shelf, face, k.fonts[k.faces[face].font].glyphs, g, way)
+    note_cell(mut k.shelf, known, place, 0)
+}
+
 /// Draw one cluster into a terminal's cell of one or two columns with its corner at x, y, over what is there, cut to the cell. Lines and blocks
 /// (U+2500 to U+259F) fill the cell, so that neighbours meet.
 pub fn draw_cell(
@@ -466,8 +472,13 @@ pub fn draw_cell(
     let within = pigment.clipped(a, pigment.rect(x, y, wide, size.high))
     var t = Touched { left: 0, top: 0, right: 0, bottom: 0 }
     let light = if is_light(ink) then 1 else 0
-    // One character by itself, as most cells are, is looked up at once if it was drawn before.
-    let known = if cluster.len == 1 && columns == 1 then cell_at(face, first, light) else -1
+    // One character of ASCII by itself, as most cells are, or a line, block or shade is found at once if it was drawn before.
+    let block = first >= 0x2500 && first <= 0x259f
+    let known = if columns == 1 && (cluster.len == 1 || block) {
+        cell_at(face, first, light)
+    } else {
+        -1
+    }
     if known >= 0 && known < k.shelf.cells.len && k.shelf.cells[known] >= 0 {
         let i = k.shelf.places[k.shelf.cells[known]]
         if i >= 0 {
@@ -475,7 +486,7 @@ pub fn draw_cell(
                 mut dst,
                 within,
                 x + k.shelf.cells[known + 1],
-                y + size.base,
+                if block then y else y + size.base,
                 mut k.shelf,
                 i,
                 ink,
@@ -489,13 +500,18 @@ pub fn draw_cell(
     let whole = 2 * (STRETCHED + columns - 1) + light
     if g > 0 && first >= 0x2591 && first <= 0x2593 {
         let shade = k.fonts[c.font].glyphs + first - 0x2591
-        if put_glyph(mut dst, within, x, y, mut k, face, shade, whole, ink, mut t) then return
+        if put_glyph(mut dst, within, x, y, mut k, face, shade, whole, ink, mut t) {
+            if known >= 0 { note_block(mut k, known, face, shade, whole) }
+            return
+        }
     } else if g > 0 &&
-        first >= 0x2500 &&
-        first <= 0x259f &&
+        block &&
         sfnt.advance(k.fonts[c.font], g) > 0 &&
         k.fonts[c.font].ascent > k.fonts[c.font].descent {
-        if put_glyph(mut dst, within, x, y, mut k, face, g, whole, ink, mut t) then return
+        if put_glyph(mut dst, within, x, y, mut k, face, g, whole, ink, mut t) {
+            if known >= 0 { note_block(mut k, known, face, g, whole) }
+            return
+        }
     } else if cluster.len == 1 && c.even < 0 && is_plain(k.fonts[c.font], k.quick[c.font], i) {
         // It begins where a line of it does.
         let far = at(
