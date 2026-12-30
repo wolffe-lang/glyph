@@ -13,6 +13,10 @@ is written from it too and shares nothing with them. `half(n / d)` is the neares
 
 Characters that become the missing glyph are counted as missing.
 
+**From bytes.** `draw_bytes` draws the text in a part of a list of bytes, for a caller that keeps its texts so. What of the part lies outside of the
+list is left out. Bytes that are not UTF-8 become U+FFFD: one for each longest piece that could begin a character, and for each other byte (Unicode 16.0, section 3.9). The text
+is made in memory that ends before the letters are drawn, so the call leaves nothing behind but their pictures.
+
 ## Places
 
 All of a line is added up in the font's units, in whole numbers. The pen starts at 0. For each glyph in turn:
