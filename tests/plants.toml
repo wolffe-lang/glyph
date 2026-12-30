@@ -43,23 +43,14 @@ name = "round a half down"
 file = "sfnt/font.lu"
 within = "pub(pkg) fn half("
 edits = [["let over = 2 * n + d", "let over = 2 * n + d - 1"]]
-red = ["cache.*", "cells.again", "cut", "cut.small", "draw.*", "even.Inter-Regular", "even.Inter-SemiBold", "fuzz", "fuzz.small", "line.JetBrainsMono-Bold",
-       "line.JetBrainsMono-BoldItalic", "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.random", "line.small", "line.text",
-       "picture.accent.row", "picture.accents", "picture.cells.13", "picture.cells.26", "picture.clear", "picture.cut", "picture.even",
-       "picture.faded", "picture.inter.11.letters", "picture.inter.13.dark", "picture.inter.13.letters", "picture.inter.19",
-       "picture.inter.22.letters", "picture.inter.26.letters", "picture.inter.signs", "picture.kerned", "picture.missing", "picture.scripts",
-       "picture.shades", "picture.small.accents", "picture.small.cells", "picture.small.letters", "picture.small.missing", "picture.small.parts",
-       "picture.small.quarters", "read.bare", "read.digits", "read.far", "read.old", "read.plain"]
+red = ["cache.order", "cache.same", "cells.again", "cut", "cut.small", "draw.forged", "draw.fuzz", "draw.large", "draw.random", "draw.scratch", "draw.small", "draw.steady", "even.Inter-Regular", "even.Inter-SemiBold", "fuzz", "fuzz.small", "line.JetBrainsMono-Bold", "line.JetBrainsMono-BoldItalic", "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.heaped", "line.heaped.small", "line.random", "line.small", "line.text", "picture.accent.row", "picture.accents", "picture.cells.13", "picture.cells.26", "picture.clear", "picture.cut", "picture.even", "picture.faded", "picture.inter.11.letters", "picture.inter.13.dark", "picture.inter.13.letters", "picture.inter.19", "picture.inter.22.letters", "picture.inter.26.letters", "picture.inter.signs", "picture.kerned", "picture.missing", "picture.scripts", "picture.shades", "picture.small.accents", "picture.small.cells", "picture.small.letters", "picture.small.missing", "picture.small.parts", "picture.small.quarters", "read.bare", "read.digits", "read.far", "read.old", "read.plain"]
 
 [[plant]]
 name = "take a place in the list of characters from the wrong start"
 file = "sfnt/font.lu"
 within = "fn glyph("
 edits = [["here + far + 2", "here + far + 2 + 2"]]
-red = ["cache.*", "cells.again", "cmap", "cut", "cut.small", "draw.forged", "draw.fuzz", "draw.large", "draw.random", "draw.scratch", "draw.small",
-       "even.accents", "even.small", "fuzz", "fuzz.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text",
-       "picture.small.accents", "picture.small.cells", "picture.small.letters", "picture.small.missing", "picture.small.unfitted", "width",
-       "width.small"]
+red = ["cache.order", "cache.same", "cells.again", "cmap", "cut", "cut.small", "draw.forged", "draw.fuzz", "draw.large", "draw.random", "draw.scratch", "draw.small", "even.accents", "even.small", "fuzz", "fuzz.small", "line.heaped", "line.heaped.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "picture.small.accents", "picture.small.cells", "picture.small.letters", "picture.small.missing", "picture.small.unfitted", "width", "width.small"]
 
 [[plant]]
 name = "count an extension from the lookup"
@@ -79,10 +70,7 @@ name = "add up all rules of a lookup, not only the first that fits"
 file = "sfnt/layout.lu"
 within = "pub(pkg) fn kern("
 edits = [["    for r in l.rules {", "    var sum: int = 0\n    for r in l.rules {"], ["if s.fits then return s.value", "sum += s.value"], ["    0", "    sum"]]
-red = ["cache.same", "cut", "draw.random", "draw.scratch", "draw.small", "even.small", "fuzz", "fuzz.small", "line.Inter-Regular",
-       "line.Inter-SemiBold", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "outside.Inter-Regular",
-       "outside.Inter-SemiBold", "picture.small.unfitted", "read.Inter-Regular", "read.Inter-SemiBold", "read.digits", "read.old", "read.plain",
-       "width", "width.small"]
+red = ["cut", "fuzz", "fuzz.small", "read.Inter-Regular", "read.Inter-SemiBold", "read.digits", "read.old", "read.plain"]
 
 [[plant]]
 name = "see every mark when kerning"
@@ -113,8 +101,7 @@ name = "draw a turned text as the font has it"
 file = "line.lu"
 within = "fn glyph_of("
 edits = [["if is_shown(cp) then 0 else sfnt.glyph(f, cp)", "if is_shown(cp) then sfnt.glyph(f, 65) else sfnt.glyph(f, cp)"]]
-red = ["cache.same", "draw.random", "draw.small", "line.lines", "line.random", "line.shorten", "line.text", "open", "picture.missing",
-       "picture.small.missing", "width", "width.small"]
+red = ["cache.same", "draw.forged", "draw.fuzz", "draw.random", "draw.small", "even.small", "line.heaped", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "open", "picture.missing", "picture.small.missing", "width", "width.small"]
 
 [[plant]]
 name = "count the spaces at a line's end"
@@ -130,16 +117,14 @@ name = "begin a line with what closes a word"
 file = "wrap.lu"
 within = "fn may_end("
 edits = [["if closes(next) then return false", ""]]
-red = ["cache.same", "draw.random", "draw.small", "line.heaped", "line.lines", "line.random", "line.shorten", "line.text", "open", "picture.missing", "picture.small.missing", "width", "width.small"]
+red = ["line.lines", "line.random"]
 
 [[plant]]
 name = "forget how wide the ellipsis is"
 file = "wrap.lu"
 within = "fn joined("
 edits = [["for cp in sign { write(f, q, mut p, cp) }", ""]]
-red = ["even.Inter-Regular", "even.Inter-SemiBold", "even.JetBrainsMono-Bold", "even.JetBrainsMono-BoldItalic", "even.JetBrainsMono-Italic",
-       "even.JetBrainsMono-Regular", "even.small", "line.Inter-Regular", "line.Inter-SemiBold", "line.JetBrainsMono-Bold",
-       "line.JetBrainsMono-BoldItalic", "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.random", "line.shorten", "line.small"]
+red = ["even.Inter-Regular", "even.Inter-SemiBold", "even.JetBrainsMono-Bold", "even.JetBrainsMono-BoldItalic", "even.JetBrainsMono-Italic", "even.JetBrainsMono-Regular", "even.small", "line.Inter-Regular", "line.Inter-SemiBold", "line.JetBrainsMono-Bold", "line.JetBrainsMono-BoldItalic", "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.heaped", "line.random", "line.shorten", "line.small"]
 
 [[plant]]
 name = "cut between the characters of a cluster"
@@ -582,4 +567,11 @@ name = "take a class that is as large as can be for no class"
 file = "sfnt/layout.lu"
 within = "pub(pkg) fn first_of("
 edits = [["if class < r.rows {", "if class >= 0 {"]]
+red = ["line.heaped", "line.heaped.small"]
+
+[[plant]]
+name = "ask the next rule when the first that fits says 0"
+file = "line.lu"
+within = "fn kern_in("
+edits = [["if s.fits then return s.value", "if s.fits && s.value != 0 then return s.value"]]
 red = ["line.heaped", "line.heaped.small"]
