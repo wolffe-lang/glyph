@@ -35,28 +35,28 @@ name = "move a part before it is scaled"
 file = "sfnt/outline.lu"
 within = "fn settle("
 edits = [["o.x[i] = half(m.a * x + m.c * y, 16384)", "o.x[i] = half(m.a * (x + m.one) + m.c * y, 16384) - m.one"]]
-red = ["cache.*", "cut", "cut.small", "draw.bytes", "draw.bytes.random", "draw.fuzz", "draw.random", "draw.small", "fuzz", "fuzz.small", "picture.small.parts", "read.bare", "read.digits", "read.far", "read.old", "read.plain"]
+red = ["cache.*", "cells.on", "cells.on.random", "cut", "cut.small", "draw.bytes", "draw.bytes.random", "draw.fuzz", "draw.random", "draw.small", "fuzz", "fuzz.small", "picture.small.parts", "read.bare", "read.digits", "read.far", "read.old", "read.plain"]
 
 [[plant]]
 name = "round a half down"
 file = "sfnt/font.lu"
 within = "pub(pkg) fn half("
 edits = [["let over = 2 * n + d", "let over = 2 * n + d - 1"]]
-red = ["cache.order", "cache.same", "cells.again", "cells.signs", "cut", "cut.small", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.bytes.steady", "draw.forged", "draw.fuzz", "draw.large", "draw.random", "draw.scratch", "draw.small", "draw.steady", "even.Inter-Regular", "even.Inter-SemiBold", "fuzz", "fuzz.small", "line.JetBrainsMono-Bold", "line.JetBrainsMono-BoldItalic", "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.heaped", "line.heaped.small", "line.random", "line.small", "line.text", "picture.accent.row", "picture.accents", "picture.cells.13", "picture.cells.26", "picture.clear", "picture.cut", "picture.even", "picture.faded", "picture.inter.11.letters", "picture.inter.13.dark", "picture.inter.13.letters", "picture.inter.19", "picture.inter.22.letters", "picture.inter.26.letters", "picture.inter.signs", "picture.kerned", "picture.missing", "picture.scripts", "picture.shades", "picture.small.accents", "picture.small.cells", "picture.small.letters", "picture.small.missing", "picture.small.parts", "picture.small.quarters", "read.bare", "read.digits", "read.far", "read.old", "read.plain"]
+red = ["cache.order", "cache.same", "cells.again", "cells.on", "cells.on.random", "cells.on.reach", "cells.on.short", "cells.on.small", "cells.signs", "cut", "cut.small", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.bytes.steady", "draw.forged", "draw.fuzz", "draw.large", "draw.random", "draw.scratch", "draw.small", "draw.steady", "even.Inter-Regular", "even.Inter-SemiBold", "fuzz", "fuzz.small", "line.JetBrainsMono-Bold", "line.JetBrainsMono-BoldItalic", "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.heaped", "line.heaped.small", "line.random", "line.small", "line.text", "picture.accent.row", "picture.accents", "picture.cells.13", "picture.cells.26", "picture.clear", "picture.cut", "picture.even", "picture.faded", "picture.inter.11.letters", "picture.inter.13.dark", "picture.inter.13.letters", "picture.inter.19", "picture.inter.22.letters", "picture.inter.26.letters", "picture.inter.signs", "picture.kerned", "picture.missing", "picture.scripts", "picture.shades", "picture.small.accents", "picture.small.cells", "picture.small.letters", "picture.small.missing", "picture.small.parts", "picture.small.quarters", "read.bare", "read.digits", "read.far", "read.old", "read.plain"]
 
 [[plant]]
 name = "take a place in the list of characters from the wrong start"
 file = "sfnt/font.lu"
 within = "fn glyph("
 edits = [["here + far + 2", "here + far + 2 + 2"]]
-red = ["cache.order", "cache.same", "cells.again", "cmap", "cut", "cut.small", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.forged", "draw.fuzz", "draw.large", "draw.random", "draw.scratch", "draw.small", "even.accents", "even.small", "fuzz", "fuzz.small", "line.heaped", "line.heaped.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "picture.small.accents", "picture.small.cells", "picture.small.letters", "picture.small.missing", "picture.small.unfitted", "width", "width.small"]
+red = ["cache.order", "cache.same", "cells.again", "cells.on", "cells.on.random", "cells.on.short", "cells.on.small", "cmap", "cut", "cut.small", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.forged", "draw.fuzz", "draw.large", "draw.random", "draw.scratch", "draw.small", "even.accents", "even.small", "fuzz", "fuzz.small", "line.heaped", "line.heaped.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "picture.small.accents", "picture.small.cells", "picture.small.letters", "picture.small.missing", "picture.small.unfitted", "width", "width.small"]
 
 [[plant]]
 name = "count an extension from the lookup"
 file = "sfnt/layout.lu"
 within = "fn positions("
 edits = [["s += four_at(mut f.source, t, s + 4)", "s = at + four_at(mut f.source, t, s + 4)"]]
-red = ["cache.same", "cmap", "cut", "cut.small", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.bytes.steady", "draw.forged", "draw.fuzz", "draw.random", "draw.scratch", "draw.small", "even.Inter-Regular", "even.Inter-SemiBold", "even.accents", "even.small", "forged", "forged.small", "fuzz", "fuzz.small", "line.Inter-Regular", "line.Inter-SemiBold", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "open", "outside.Inter-Regular", "outside.Inter-SemiBold", "picture.accent.row", "picture.accents", "picture.even", "picture.inter.11.letters", "picture.inter.13.dark", "picture.inter.13.letters", "picture.inter.19", "picture.inter.22.letters", "picture.inter.26.letters", "picture.inter.signs", "picture.kerned", "picture.missing", "picture.scripts", "picture.small.accents", "picture.small.cells", "picture.small.letters", "picture.small.unfitted", "read.Inter-Regular", "read.Inter-SemiBold", "read.digits", "read.old", "read.plain", "width", "width.small"]
+red = ["cache.same", "cells.on", "cells.on.random", "cells.on.small", "cmap", "cut", "cut.small", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.bytes.steady", "draw.forged", "draw.fuzz", "draw.random", "draw.scratch", "draw.small", "even.Inter-Regular", "even.Inter-SemiBold", "even.accents", "even.small", "forged", "forged.small", "fuzz", "fuzz.small", "line.Inter-Regular", "line.Inter-SemiBold", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "open", "outside.Inter-Regular", "outside.Inter-SemiBold", "picture.accent.row", "picture.accents", "picture.even", "picture.inter.11.letters", "picture.inter.13.dark", "picture.inter.13.letters", "picture.inter.19", "picture.inter.22.letters", "picture.inter.26.letters", "picture.inter.signs", "picture.kerned", "picture.missing", "picture.scripts", "picture.small.accents", "picture.small.cells", "picture.small.letters", "picture.small.unfitted", "read.Inter-Regular", "read.Inter-SemiBold", "read.digits", "read.old", "read.plain", "width", "width.small"]
 
 [[plant]]
 name = "add up all rules of a lookup, not only the first that fits"
@@ -78,21 +78,21 @@ name = "put a mark at the pen"
 file = "line.lu"
 within = "pub(pkg) fn placed("
 edits = [["if on.found {", "if on.found && p.units < 0 {"]]
-red = ["cache.same", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.fuzz", "draw.random", "draw.small", "even.accents", "outside.*", "picture.accents", "picture.small.accents", "picture.small.cells"]
+red = ["cache.same", "cells.on", "cells.on.random", "cells.on.small", "cells.on.steady", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.fuzz", "draw.random", "draw.small", "even.accents", "outside.*", "picture.accents", "picture.small.accents", "picture.small.cells"]
 
 [[plant]]
 name = "round the width of each letter"
 file = "line.lu"
 within = "fn write("
 edits = [["p.units += advance_of(f, q, g)", "p.units += advance_of(f, q, g) / 16 * 16"]]
-red = ["cache.same", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.random", "draw.small", "even.*", "line.*", "outside.*", "picture.accents", "picture.small.accents", "width", "width.small"]
+red = ["cache.same", "cells.on", "cells.on.random", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.random", "draw.small", "even.*", "line.*", "outside.*", "picture.accents", "picture.small.accents", "width", "width.small"]
 
 [[plant]]
 name = "draw a turned text as the font has it"
 file = "line.lu"
 within = "fn glyph_of("
 edits = [["if is_shown(cp) then 0 else sfnt.glyph(f, cp)", "if is_shown(cp) then sfnt.glyph(f, 65) else sfnt.glyph(f, cp)"]]
-red = ["cache.same", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.bytes.steady", "draw.forged", "draw.fuzz", "draw.random", "draw.small", "even.small", "line.heaped", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "open", "picture.missing", "picture.small.missing", "width", "width.small"]
+red = ["cache.same", "cells.on", "cells.on.random", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.bytes.steady", "draw.forged", "draw.fuzz", "draw.random", "draw.small", "even.small", "line.heaped", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "open", "picture.missing", "picture.small.missing", "width", "width.small"]
 
 [[plant]]
 name = "count the spaces at a line's end"
@@ -122,7 +122,7 @@ name = "cut between the characters of a cluster"
 file = "line.lu"
 within = "fn clusters("
 edits = [["if unicode.gb_boundary(mut st, cp) {", "if unicode.gb_boundary(mut st, cp) || cp > 0 {"]]
-red = ["cache.same", "draw.fuzz", "draw.random", "draw.small", "even.*", "line.Inter-Regular", "line.Inter-SemiBold", "line.JetBrainsMono-Bold", "line.JetBrainsMono-BoldItalic", "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "picture.small.cells"]
+red = ["cache.same", "cells.on.random", "draw.fuzz", "draw.random", "draw.small", "even.*", "line.Inter-Regular", "line.Inter-SemiBold", "line.JetBrainsMono-Bold", "line.JetBrainsMono-BoldItalic", "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "picture.small.cells"]
 
 [[plant]]
 name = "read a font's byte somewhere else"
@@ -151,7 +151,7 @@ name = "leave an even digit at the left of its room"
 file = "line.lu"
 within = "fn write("
 edits = [["p.letter_at = p.units + sfnt.half(p.even - advance_of(f, q, g), 2)", "p.letter_at = p.units"]]
-red = ["draw.random", "even.Inter-Regular", "even.Inter-SemiBold", "even.accents", "even.small"]
+red = ["cells.on.random", "draw.random", "even.Inter-Regular", "even.Inter-SemiBold", "even.accents", "even.small"]
 
 [[plant]]
 name = "leave the working lists of a broken text with the caller"
@@ -173,9 +173,7 @@ name = "measure an accent quickly, as a letter"
 file = "line.lu"
 within = "fn quickly("
 edits = [["if c > 127 then return -1", "if c > 127 { continue }"]]
-red = ["cache.same", "draw.fuzz", "draw.random", "line.Inter-Regular", "line.Inter-SemiBold", "line.JetBrainsMono-Bold",
-       "line.JetBrainsMono-BoldItalic", "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.lines", "line.random", "line.shorten",
-       "line.text", "outside.Inter-Regular", "outside.Inter-SemiBold", "picture.cells.13", "picture.cells.26", "width", "width.small"]
+red = ["cache.same", "cells.on.random", "draw.fuzz", "draw.random", "line.Inter-Regular", "line.Inter-SemiBold", "line.JetBrainsMono-Bold", "line.JetBrainsMono-BoldItalic", "line.JetBrainsMono-Italic", "line.JetBrainsMono-Regular", "line.lines", "line.random", "line.shorten", "line.text", "outside.Inter-Regular", "outside.Inter-SemiBold", "picture.cells.13", "picture.cells.26", "width", "width.small"]
 
 [[plant]]
 name = "take every lookup to have seen an accent"
@@ -196,21 +194,21 @@ name = "take all characters without a slot for missing"
 file = "line.lu"
 within = "fn look("
 edits = [["if q.some[cp >> 8] {", "if cp < 0 {"]]
-red = ["cache.same", "cells.signs", "count.box", "count.shade", "draw.bytes", "draw.bytes.random", "draw.large", "draw.random", "line.heaped", "line.heaped.small", "picture.cells.13", "picture.cells.26", "picture.shades", "width", "width.small"]
+red = ["cache.same", "cells.on", "cells.on.edges", "cells.on.random", "cells.on.steady", "cells.signs", "count.box", "count.shade", "draw.bytes", "draw.bytes.random", "draw.large", "draw.random", "line.heaped", "line.heaped.small", "picture.cells.13", "picture.cells.26", "picture.shades", "width", "width.small"]
 
 [[plant]]
 name = "draw a glyph upside down"
 file = "shelf.lu"
 within = "fn picture("
 edits = [["r.y[i] = 0 - fit(s, sfnt.half(2 * r.y[i] * size, f.em))", "r.y[i] = fit(s, sfnt.half(2 * r.y[i] * size, f.em))"]]
-red = ["cache.*", "cells.again", "cells.signs", "draw.*", "picture.accent.row", "picture.accents", "picture.cells.13", "picture.cells.26", "picture.cells.styles", "picture.clear", "picture.cut", "picture.even", "picture.faded", "picture.inter.11.letters", "picture.inter.13.dark", "picture.inter.13.letters", "picture.inter.19", "picture.inter.22.letters", "picture.inter.26.letters", "picture.inter.signs", "picture.kerned", "picture.missing", "picture.mono.11.letters", "picture.mono.13.dark", "picture.mono.13.letters", "picture.mono.19", "picture.mono.22.letters", "picture.mono.26.letters", "picture.mono.signs", "picture.scripts", "picture.small.accents", "picture.small.cells", "picture.small.letters", "picture.small.missing", "picture.small.parts", "picture.small.quarters", "picture.small.unfitted"]
+red = ["cache.*", "cells.again", "cells.on", "cells.on.colours", "cells.on.edges", "cells.on.random", "cells.on.reach", "cells.on.short", "cells.on.small", "cells.on.steady", "cells.on.table", "cells.signs", "draw.*", "picture.accent.row", "picture.accents", "picture.cells.13", "picture.cells.26", "picture.cells.styles", "picture.clear", "picture.cut", "picture.even", "picture.faded", "picture.inter.11.letters", "picture.inter.13.dark", "picture.inter.13.letters", "picture.inter.19", "picture.inter.22.letters", "picture.inter.26.letters", "picture.inter.signs", "picture.kerned", "picture.missing", "picture.mono.11.letters", "picture.mono.13.dark", "picture.mono.13.letters", "picture.mono.19", "picture.mono.22.letters", "picture.mono.26.letters", "picture.mono.signs", "picture.scripts", "picture.small.accents", "picture.small.cells", "picture.small.letters", "picture.small.missing", "picture.small.parts", "picture.small.quarters", "picture.small.unfitted"]
 
 [[plant]]
 name = "fit heights below the baseline too"
 file = "shelf.lu"
 within = "fn fit("
 edits = [["if s.tall == 0 || y <= 0 then return y", "if s.tall == 0 then return y"]]
-red = ["cache.*", "draw.bytes", "draw.bytes.random", "draw.bytes.steady", "draw.fuzz", "draw.random", "draw.small", "draw.steady", "picture.accent.row", "picture.accents", "picture.cells.13", "picture.cells.26", "picture.cells.styles", "picture.clear", "picture.even", "picture.faded", "picture.inter.13.dark", "picture.inter.13.letters", "picture.inter.19", "picture.inter.22.letters", "picture.inter.26.letters", "picture.inter.signs", "picture.kerned", "picture.missing", "picture.mono.11.letters", "picture.mono.13.dark", "picture.mono.13.letters", "picture.mono.19", "picture.mono.22.letters", "picture.mono.26.letters", "picture.mono.signs", "picture.scripts"]
+red = ["cache.*", "cells.on", "cells.on.colours", "cells.on.edges", "cells.on.random", "cells.on.reach", "cells.on.steady", "cells.on.table", "draw.bytes", "draw.bytes.random", "draw.bytes.steady", "draw.fuzz", "draw.random", "draw.small", "draw.steady", "picture.accent.row", "picture.accents", "picture.cells.13", "picture.cells.26", "picture.cells.styles", "picture.clear", "picture.even", "picture.faded", "picture.inter.13.dark", "picture.inter.13.letters", "picture.inter.19", "picture.inter.22.letters", "picture.inter.26.letters", "picture.inter.signs", "picture.kerned", "picture.missing", "picture.mono.11.letters", "picture.mono.13.dark", "picture.mono.13.letters", "picture.mono.19", "picture.mono.22.letters", "picture.mono.26.letters", "picture.mono.signs", "picture.scripts"]
 
 [[plant]]
 name = "fit heights at 32 pixels too"
@@ -224,42 +222,42 @@ name = "strengthen dark ink too"
 file = "draw.lu"
 within = "fn is_light("
 edits = [[">= 32768 * (w >> 24)", ">= 0 * (w >> 24)"]]
-red = ["cache.*", "cells.again", "cells.signs", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.bytes.steady", "draw.forged", "draw.large", "draw.random", "draw.scratch", "draw.small", "draw.steady", "picture.cut", "picture.even", "picture.faded", "picture.inter.11.letters", "picture.inter.13.letters", "picture.inter.22.letters", "picture.inter.26.letters", "picture.inter.signs", "picture.kerned", "picture.missing", "picture.mono.11.letters", "picture.mono.13.letters", "picture.mono.22.letters", "picture.mono.26.letters", "picture.mono.signs", "picture.small.letters", "picture.small.missing", "picture.small.quarters", "picture.small.unfitted"]
+red = ["cache.*", "cells.again", "cells.on", "cells.on.colours", "cells.on.random", "cells.on.table", "cells.signs", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.bytes.steady", "draw.forged", "draw.large", "draw.random", "draw.scratch", "draw.small", "draw.steady", "picture.cut", "picture.even", "picture.faded", "picture.inter.11.letters", "picture.inter.13.letters", "picture.inter.22.letters", "picture.inter.26.letters", "picture.inter.signs", "picture.kerned", "picture.missing", "picture.mono.11.letters", "picture.mono.13.letters", "picture.mono.22.letters", "picture.mono.26.letters", "picture.mono.signs", "picture.small.letters", "picture.small.missing", "picture.small.quarters", "picture.small.unfitted"]
 
 [[plant]]
 name = "keep one picture for all quarters"
 file = "shelf.lu"
 within = "fn place_of("
 edits = [["% GROUP * WAYS + way", "% GROUP * WAYS + (if way < 2 * STRETCHED then way % 2 else way)"]]
-red = ["cache.same", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.bytes.steady", "draw.forged", "draw.fuzz", "draw.random", "draw.scratch", "draw.small", "picture.accent.row", "picture.accents", "picture.clear", "picture.even", "picture.inter.13.dark", "picture.inter.22.letters", "picture.inter.26.letters", "picture.kerned", "picture.missing", "picture.mono.13.dark", "picture.mono.22.letters", "picture.mono.26.letters", "picture.scripts", "picture.small.quarters"]
+red = ["cache.same", "cells.on", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.bytes.steady", "draw.forged", "draw.fuzz", "draw.random", "draw.scratch", "draw.small", "picture.accent.row", "picture.accents", "picture.clear", "picture.even", "picture.inter.13.dark", "picture.inter.22.letters", "picture.inter.26.letters", "picture.kerned", "picture.missing", "picture.mono.13.dark", "picture.mono.22.letters", "picture.mono.26.letters", "picture.scripts", "picture.small.quarters"]
 
 [[plant]]
 name = "keep one picture for dark and light ink"
 file = "shelf.lu"
 within = "fn place_of("
 edits = [["% GROUP * WAYS + way", "% GROUP * WAYS + way - way % 2"]]
-red = ["cache.same", "cells.again", "cells.signs"]
+red = ["cache.same", "cells.again", "cells.on", "cells.on.colours", "cells.on.random", "cells.on.table", "cells.signs"]
 
 [[plant]]
 name = "look whether a picture fits after it is added"
 file = "shelf.lu"
 within = "fn make_room("
 edits = [["s.used + more > s.room", "s.used > s.room"]]
-red = ["cache.*", "draw.random", "draw.small"]
+red = ["cache.*", "cells.on.random", "draw.random", "draw.small"]
 
 [[plant]]
 name = "do not note that a picture is used again in a cell"
 file = "draw.lu"
 within = "fn put_kept("
 edits = [["if s.newest != i {", "if false {"]]
-red = ["cache.same", "draw.random"]
+red = ["cache.same", "cells.on.random", "draw.random"]
 
 [[plant]]
 name = "do not note that a picture is used again in a line"
 file = "draw.lu"
 within = "fn put_glyph("
 edits = [["if k.shelf.newest != i {", "if false {"]]
-red = ["cache.*", "draw.random"]
+red = ["cache.*", "cells.on.random", "draw.random"]
 
 [[plant]]
 name = "put a kept picture by a call more in a line"
@@ -287,28 +285,28 @@ name = "blend the corners of a frame twice"
 file = "draw.lu"
 within = "fn put_box("
 edits = [["let tall = high - 2 * thick", "let tall = high - thick"]]
-red = ["cache.same", "draw.random", "picture.missing", "picture.small.missing"]
+red = ["cache.same", "cells.on", "cells.on.random", "draw.random", "picture.missing", "picture.small.missing"]
 
 [[plant]]
 name = "let a cluster reach out of its cell"
 file = "draw.lu"
 within = "pub fn draw_cell("
 edits = [["let within = pigment.clipped(a, pigment.rect(x, y, wide, size.high))", "let within = copy a"]]
-red = ["cache.same", "draw.fuzz", "draw.random", "picture.cells.styles", "picture.small.cells"]
+red = ["cache.same", "cells.on.random", "draw.fuzz", "draw.random", "picture.cells.styles", "picture.small.cells"]
 
 [[plant]]
 name = "draw what follows a missing character in a cell"
 file = "draw.lu"
 within = "fn put_places("
 edits = [["            return\n", "            continue\n"]]
-red = ["draw.fuzz", "draw.random", "draw.small"]
+red = ["cells.on", "cells.on.random", "draw.fuzz", "draw.random", "draw.small"]
 
 [[plant]]
 name = "take the shades of a third for those of a quarter"
 file = "shelf.lu"
 within = "fn shade("
 edits = [["sfnt.half(255 * (g + 1), 4)", "sfnt.half(255 * (g + 1), 3)"]]
-red = ["cache.same", "cells.signs", "draw.large", "draw.random", "picture.cells.13", "picture.cells.26", "picture.shades"]
+red = ["cache.same", "cells.on", "cells.signs", "draw.large", "draw.random", "picture.cells.13", "picture.cells.26", "picture.shades"]
 
 [[plant]]
 name = "stretch a point any distance"
@@ -336,21 +334,21 @@ name = "forget the point between a contour's last and its first"
 file = "shelf.lu"
 within = "fn rings("
 edits = [["if !o.on[i] && !o.on[j] {", "if i < end && !o.on[i] && !o.on[j] {"]]
-red = ["cache.*", "draw.bytes.small", "draw.random", "draw.scratch", "draw.small", "picture.small.accents", "picture.small.cells", "picture.small.unfitted"]
+red = ["cache.*", "cells.on", "cells.on.short", "cells.on.small", "draw.bytes.small", "draw.random", "draw.scratch", "draw.small", "picture.small.accents", "picture.small.cells", "picture.small.unfitted"]
 
 [[plant]]
 name = "begin a glyph at the quarter before its place"
 file = "draw.lu"
 within = "fn put_places("
 edits = [["sfnt.half(at(scale, here), 64)", "at(scale, here) / 64"]]
-red = ["cache.same", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.bytes.steady", "draw.fuzz", "draw.random", "draw.scratch", "draw.small", "draw.steady", "picture.accent.row", "picture.accents", "picture.clear", "picture.cut", "picture.even", "picture.faded", "picture.inter.11.letters", "picture.inter.13.dark", "picture.inter.13.letters", "picture.inter.19", "picture.inter.22.letters", "picture.inter.26.letters", "picture.inter.signs", "picture.kerned", "picture.missing", "picture.mono.11.letters", "picture.mono.13.dark", "picture.mono.13.letters", "picture.mono.19", "picture.mono.22.letters", "picture.mono.26.letters", "picture.mono.signs", "picture.scripts", "picture.small.letters", "picture.small.missing", "picture.small.quarters", "picture.small.unfitted"]
+red = ["cache.same", "cells.on", "cells.on.random", "cells.on.steady", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.bytes.steady", "draw.fuzz", "draw.random", "draw.scratch", "draw.small", "draw.steady", "picture.accent.row", "picture.accents", "picture.clear", "picture.cut", "picture.even", "picture.faded", "picture.inter.11.letters", "picture.inter.13.dark", "picture.inter.13.letters", "picture.inter.19", "picture.inter.22.letters", "picture.inter.26.letters", "picture.inter.signs", "picture.kerned", "picture.missing", "picture.mono.11.letters", "picture.mono.13.dark", "picture.mono.13.letters", "picture.mono.19", "picture.mono.22.letters", "picture.mono.26.letters", "picture.mono.signs", "picture.scripts", "picture.small.letters", "picture.small.missing", "picture.small.quarters", "picture.small.unfitted"]
 
 [[plant]]
 name = "move a mark down"
 file = "draw.lu"
 within = "fn put_places("
 edits = [["base - up,", "base + up,"]]
-red = ["cache.same", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.fuzz", "draw.random", "draw.small", "picture.accents", "picture.small.accents", "picture.small.cells"]
+red = ["cache.same", "cells.on", "cells.on.small", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.fuzz", "draw.random", "draw.small", "picture.accents", "picture.small.accents", "picture.small.cells"]
 
 [[plant]]
 name = "say less than was changed"
@@ -371,21 +369,21 @@ name = "take an accent for a letter when laying out quickly"
 file = "draw.lu"
 within = "fn laid("
 edits = [["if q.how[slot] as int != PLAIN then return false", ""]]
-red = ["cache.same", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.fuzz", "draw.random", "draw.small", "picture.accents", "picture.small.accents", "picture.small.cells"]
+red = ["cache.same", "cells.on", "cells.on.random", "cells.on.small", "cells.on.steady", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.fuzz", "draw.random", "draw.small", "picture.accents", "picture.small.accents", "picture.small.cells"]
 
 [[plant]]
 name = "leave an even digit at the left of its room when laying out quickly"
 file = "draw.lu"
 within = "fn laid("
 edits = [["x += sfnt.half(even - on, 2)", "x += 0"]]
-red = ["cache.same", "draw.random", "draw.small", "picture.even"]
+red = ["cache.same", "cells.on", "cells.on.random", "draw.random", "draw.small", "picture.even"]
 
 [[plant]]
 name = "begin a single character at the cell's left edge"
 file = "draw.lu"
 within = "fn put_first("
 edits = [["let start = sfnt.half(256 * wide - far, 128)", "let start = far - far"]]
-red = ["cache.same", "cells.again", "cells.signs", "draw.forged", "draw.random", "draw.small", "picture.cells.26", "picture.small.cells"]
+red = ["cache.same", "cells.again", "cells.on", "cells.on.edges", "cells.on.random", "cells.on.reach", "cells.on.short", "cells.on.small", "cells.on.table", "cells.signs", "draw.forged", "draw.random", "draw.small", "picture.cells.26", "picture.small.cells"]
 
 [[plant]]
 name = "take an even digit for the accent that the font calls it"
@@ -406,28 +404,28 @@ name = "draw a noted cell a pixel too far right"
 file = "draw.lu"
 within = "pub fn draw_cell("
 edits = [["x + k.shelf.cells[known + 1]", "x + 1 + k.shelf.cells[known + 1]"]]
-red = ["cache.same", "cells.again", "cells.signs", "draw.random", "picture.cells.13", "picture.cells.26", "picture.cells.styles", "picture.shades"]
+red = ["cache.same", "cells.again", "cells.on.random", "cells.signs", "draw.random", "picture.cells.13", "picture.cells.26", "picture.cells.styles", "picture.shades"]
 
 [[plant]]
 name = "take a noted cell in dark ink for one in light"
 file = "shelf.lu"
 within = "fn cell_at("
 edits = [["+ 2 * light", "+ 2 * (light - light)"]]
-red = ["cells.again", "cells.signs"]
+red = ["cells.again", "cells.on", "cells.on.colours", "cells.on.table", "cells.signs"]
 
 [[plant]]
 name = "take a noted cell of one face for another's"
 file = "shelf.lu"
 within = "fn cell_at("
 edits = [["(ASCII + 0xa0) * face", "(ASCII + 0xa0) * (face - face)"]]
-red = ["cache.same", "cells.again", "cells.signs", "draw.forged", "draw.random", "picture.cells.styles"]
+red = ["cache.same", "cells.again", "cells.on", "cells.on.random", "cells.on.table", "cells.signs", "draw.forged", "draw.random", "picture.cells.styles"]
 
 [[plant]]
 name = "take a noted cell of one column for one of two"
 file = "draw.lu"
 within = "pub fn draw_cell("
 edits = [["columns == 1 && (cluster.len == 1 || block)", "cluster.len == 1 || block"]]
-red = ["cells.again", "cells.signs"]
+red = ["cells.again", "cells.on.random", "cells.signs"]
 
 # The woven fonts of tools/fuzz must find these by themselves: none of them needs a font that was forged for it.
 
@@ -488,7 +486,7 @@ name = "miss the last range of a list"
 file = "sfnt/layout.lu"
 within = "fn range_of("
 edits = [["var high = n", "var high = n - 1"]]
-red = ["cache.same", "cut", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.random", "draw.small", "even.accents", "even.small", "fuzz", "fuzz.small", "line.heaped", "line.heaped.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "picture.small.accents", "picture.small.quarters", "read.digits", "read.old", "read.plain", "width", "width.small"]
+red = ["cache.same", "cells.on.random", "cut", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.random", "draw.small", "even.accents", "even.small", "fuzz", "fuzz.small", "line.heaped", "line.heaped.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "picture.small.accents", "picture.small.quarters", "read.digits", "read.old", "read.plain", "width", "width.small"]
 
 [[plant]]
 name = "miss the first pair of each list"
@@ -551,14 +549,14 @@ name = "put a sign for each byte of a broken character"
 file = "draw.lu"
 within = "fn character_at("
 edits = [["if i + k >= end then return -k", "if i + k >= end then return -1"]]
-red = ["draw.bytes", "draw.bytes.small", "draw.bytes.random"]
+red = ["cells.on", "cells.on.random", "cells.on.small", "draw.bytes", "draw.bytes.random", "draw.bytes.small"]
 
 [[plant]]
 name = "draw from the beginning of the bytes"
 file = "draw.lu"
 within = "fn text_of("
 edits = [["for i in a..z {", "for i in 0..z {"]]
-red = ["draw.bytes", "draw.bytes.random"]
+red = ["cells.on", "cells.on.random", "draw.bytes", "draw.bytes.random"]
 
 [[plant]]
 name = "let a range begin before the bytes"
@@ -607,56 +605,56 @@ name = "use the table whatever it was mixed for"
 file = "cells.lu"
 within = "fn is_ready("
 edits = [["if pigment.is_mixed(k.table[0], b, ink, paper) then return true", "if k.table.len > 0 then return true"]]
-red = ["cells.on"]
+red = ["cells.on", "cells.on.colours", "cells.on.edges", "cells.on.random", "cells.on.reach", "cells.on.short", "cells.on.small", "cells.on.steady", "cells.on.table", "count.fives", "count.lone", "count.run", "count.six", "count.turns"]
 
 [[plant]]
 name = "use the table for any colours once it was mixed"
 file = "cells.lu"
 within = "fn is_ready("
 edits = [["if pigment.is_mixed(k.table[0], b, ink, paper) then return true", "if k.mixed > 0 then return true"]]
-red = ["cells.on.colours"]
+red = ["cells.on", "cells.on.colours", "cells.on.edges", "cells.on.random", "cells.on.reach", "cells.on.short", "cells.on.small", "cells.on.steady", "cells.on.table"]
 
 [[plant]]
 name = "mix the table for every run"
 file = "cells.lu"
 within = "fn is_ready("
 edits = [["if count < LONG then return false", ""]]
-red = ["cells.on.table"]
+red = ["cells.on", "cells.on.random", "cells.on.reach", "cells.on.small", "cells.on.steady", "cells.on.table", "count.lone"]
 
 [[plant]]
 name = "never mix the table"
 file = "cells.lu"
 within = "fn is_ready("
 edits = [["if count < LONG then return false", "if count >= 0 then return false"]]
-red = ["cells.on.table"]
+red = ["cells.on", "cells.on.random", "cells.on.reach", "cells.on.short", "cells.on.small", "cells.on.steady", "cells.on.table", "count.run", "count.turns"]
 
 [[plant]]
 name = "begin every cell after the first a pixel off"
 file = "cells.lu"
 within = "pub fn draw_cells_on("
 edits = [["left += wide", "left += wide\n        if left == x + wide { left += 1 }"]]
-red = ["cells.on"]
+red = ["cells.on", "cells.on.colours", "cells.on.edges", "cells.on.random", "cells.on.reach", "cells.on.short", "cells.on.small", "cells.on.steady", "cells.on.table"]
 
 [[plant]]
 name = "lay no paper for a run"
 file = "cells.lu"
 within = "pub fn draw_cells_on("
 edits = [["pigment.fill(mut dst, a, pigment.rect(x, y, count * wide, size.high), paper)", ""]]
-red = ["cells.on"]
+red = ["cells.on", "cells.on.colours", "cells.on.edges", "cells.on.random", "cells.on.reach", "cells.on.short", "cells.on.small", "cells.on.steady", "cells.on.table"]
 
 [[plant]]
 name = "let a letter of a run into the next cell"
 file = "cells.lu"
 within = "pub fn draw_cells_on("
 edits = [["pigment.clipped(a, pigment.rect(left, y, wide, size.high))", "copy a"]]
-red = ["cells.on"]
+red = ["cells.on", "cells.on.random", "cells.on.reach"]
 
 [[plant]]
 name = "take a picture that reaches out on the right for one inside its cell"
 file = "cells.lu"
 within = "pub fn draw_cells_on("
 edits = [["at_x + w <= left + wide", "at_x + w > left"]]
-red = ["cells.on"]
+red = ["cells.on", "cells.on.reach"]
 
 [[plant]]
 name = "take a picture that reaches out on the left for one inside its cell"
@@ -670,21 +668,21 @@ name = "take a picture that reaches out above for one inside its cell"
 file = "cells.lu"
 within = "pub fn draw_cells_on("
 edits = [["at_y >= y &&", "at_y + h > y &&"]]
-red = ["cells.on.reach"]
+red = ["cells.on", "cells.on.reach"]
 
 [[plant]]
 name = "take a picture that reaches out below for one inside its cell"
 file = "cells.lu"
 within = "pub fn draw_cells_on("
 edits = [["at_y + h <= y + size.high", "at_y < y + size.high"]]
-red = ["cells.on.reach"]
+red = ["cells.on.random", "cells.on.reach"]
 
 [[plant]]
 name = "cut every picture of a run, although it lies inside its cell"
 file = "cells.lu"
 within = "pub fn draw_cells_on("
 edits = [["let within = if whole {", "let within = if whole && at_x < x {"]]
-red = ["count.run"]
+red = ["count.lone", "count.run", "count.turns"]
 
 [[plant]]
 name = "do not say that the table used a picture"
@@ -698,32 +696,32 @@ name = "take each broken byte of a run for a sign of its own"
 file = "cells.lu"
 within = "fn read_at("
 edits = [["bytes: -n", "bytes: 1"]]
-red = ["cells.on"]
+red = ["cells.on", "cells.on.random", "cells.on.small"]
 
 [[plant]]
 name = "take a silent character of a run for the first"
 file = "cells.lu"
 within = "fn part_at("
 edits = [["if first < 0 && !is_silent(r.cp) { first = r.cp }", "if first < 0 { first = r.cp }"]]
-red = ["cells.on"]
+red = ["cells.on", "cells.on.random"]
 
 [[plant]]
 name = "forget the table when the run that mixed it is over"
 file = "cells.lu"
 within = "fn is_ready("
 edits = [["pigment.is_mixed(k.table[0], b, ink, paper)", "count < 0"]]
-red = ["cells.on.short", "cells.on.table"]
+red = ["cells.on", "cells.on.random", "cells.on.reach", "cells.on.steady"]
 
 [[plant]]
 name = "count a cell too few for the paper of a run"
 file = "cells.lu"
 within = "pub fn draw_cells_on("
 edits = [["pigment.rect(x, y, count * wide, size.high)", "pigment.rect(x, y, (count - 1) * wide, size.high)"]]
-red = ["cells.on"]
+red = ["cells.on", "cells.on.colours", "cells.on.edges", "cells.on.random", "cells.on.reach", "cells.on.short", "cells.on.small", "cells.on.steady", "cells.on.table"]
 
 [[plant]]
 name = "fill the paper of each cell once more"
 file = "cells.lu"
 within = "pub fn draw_cells_on("
 edits = [["let p = part_at(text, i, end)\n", "let p = part_at(text, i, end)\n        pigment.fill(mut dst, a, pigment.rect(left, y, wide, size.high), paper)\n"]]
-red = ["count.run", "count.fives"]
+red = ["count.fives", "count.lone", "count.run", "count.six", "count.turns"]
