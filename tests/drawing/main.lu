@@ -105,6 +105,22 @@ fn put_cells(
     }
 }
 
+// Bytes from their digits, two for each.
+fn unhexed(s: str) -> List[byte] {
+    var out = List[byte]()
+    var high: int = -1
+    for c in s.bytes() {
+        let v = if c as int >= 97 then c as int - 87 else c as int - 48
+        if high < 0 {
+            high = v
+        } else {
+            (mut out).push((high * 16 + v) as byte)
+            high = -1
+        }
+    }
+    out
+}
+
 // The words of a line, and after them, if the line has more, all the rest as one.
 fn words_of(s: str, count: int) -> List[str] {
     var out = List[str]()
@@ -188,6 +204,60 @@ fn main() -> int {
                     ink,
                 )
                 print("drew {r.x} {r.y} {r.w} {r.h}")
+            },
+            "bytes" => {
+                let w = words_of(rest, 4)
+                let r = glyph.draw_bytes(
+                    mut b,
+                    a,
+                    number(w[0]),
+                    number(w[1]),
+                    mut k,
+                    face,
+                    unhexed(w[4]),
+                    number(w[2]),
+                    number(w[3]),
+                    ink,
+                )
+                print("drew {r.x} {r.y} {r.w} {r.h}")
+            },
+            "bytesagain" => {
+                // As `again`, from bytes.
+                let w = words_of(rest, 3)
+                let s = unhexed(w[3])
+                let r = glyph.draw_bytes(
+                    mut b,
+                    a,
+                    number(w[1]),
+                    number(w[2]),
+                    mut k,
+                    face,
+                    s,
+                    0,
+                    s.len,
+                    ink,
+                )
+                assert(r.w >= 0)
+                var kept: int = 0
+                region watch {
+                    for i in 0..number(w[0]) {
+                        let r = glyph.draw_bytes(
+                            mut b,
+                            a,
+                            number(w[1]),
+                            number(w[2]),
+                            mut k,
+                            face,
+                            s,
+                            0,
+                            s.len,
+                            ink,
+                        )
+                        assert(r.w >= 0)
+                    }
+                    kept = region_bytes(watch)
+                }
+                print("again {kept}")
             },
             "cells" | "wide" => {
                 let w = words_of(rest, 2)

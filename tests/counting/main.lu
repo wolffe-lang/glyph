@@ -1,4 +1,5 @@
-//! Draws four rows of 80 letters, all but the pixels, between two marks: `main FONT cells|lines TURNS`, as a terminal's cells or as lines. The
+//! Draws four rows of 80 letters, all but the pixels, between two marks: `main FONT cells|lines|bytes TURNS`, as a terminal's cells, as
+//! lines, or as lines from bytes. The
 //! instructions between them are counted by tools/steps.py. Every picture is made before the first mark.
 
 use glyph
@@ -31,6 +32,20 @@ fn put_lines(mut dst: pigment.Bitmap, a: pigment.Area, mut k: glyph.Book, face: 
     }
 }
 
+fn put_bytes(
+    mut dst: pigment.Bitmap,
+    a: pigment.Area,
+    mut k: glyph.Book,
+    face: int,
+    line: List[byte],
+) {
+    let ink = pigment.rgb(205, 214, 244)
+    for row in 0..4 {
+        let r = glyph.draw_bytes(mut dst, a, 0, row * 18 + 13, mut k, face, line, 0, 80, ink)
+        assert(r.w > 0)
+    }
+}
+
 fn put(
     what: str,
     mut dst: pigment.Bitmap,
@@ -38,8 +53,11 @@ fn put(
     mut k: glyph.Book,
     face: int,
     line: str,
+    kept: List[byte],
 ) {
-    if what == "lines" {
+    if what == "bytes" {
+        put_bytes(mut dst, a, mut k, face, kept)
+    } else if what == "lines" {
         put_lines(mut dst, a, mut k, face, line)
     } else {
         put_cells(mut dst, a, mut k, face, line)
@@ -54,10 +72,11 @@ fn main() -> int {
     var dst = pigment.bitmap(640, 80, pigment.BGRX) else |_| { return 1 }
     let none = pigment.clipped(pigment.area(dst), pigment.rect(0, 0, 0, 0))
     let line = "The quick brown fox jumps over the lazy dog, twice; Report draft 7 (copy) of 2026-12-27.tar.gz && "
-    put(args[1], mut dst, none, mut k, face, line)
+    let kept = line.bytes()
+    put(args[1], mut dst, none, mut k, face, line, kept)
     let turns = args[2].to_int() else 1
     mark("from")
-    for i in 0..turns { put(args[1], mut dst, none, mut k, face, line) }
+    for i in 0..turns { put(args[1], mut dst, none, mut k, face, line, kept) }
     mark("to")
     print("letters {turns * 320}")
     pigment.end_bitmap(take dst)

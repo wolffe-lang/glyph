@@ -31,4 +31,5 @@ fn stats
 struct Cells
 fn cells
 fn draw
+fn draw_bytes
 fn draw_cell

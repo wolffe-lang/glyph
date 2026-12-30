@@ -87,12 +87,17 @@ draw.random
 draw.small
 cache.order
 draw.steady
+draw.bytes
+draw.bytes.small
+draw.bytes.random
+draw.bytes.steady
 draw.forged
 draw.fuzz
 draw.large
 draw.scratch
 count.cell
 count.line
+count.bytes
 hold.Inter-Regular
 hold.JetBrainsMono-Regular
 hold.JetBrainsMono-Bold

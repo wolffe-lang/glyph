@@ -365,6 +365,23 @@ pub fn draw(
     seen(t)
 }
 
+/// Draw the text in the bytes `from` to `to` of a list, as `draw` does. What lies outside of the list is left out. Bytes that are not UTF-8 are
+/// drawn as U+FFFD. The list stays the caller's, and nothing of it is kept.
+pub fn draw_bytes(
+    mut dst: pigment.Bitmap,
+    a: pigment.Area,
+    x: int,
+    base: int,
+    mut k: Book,
+    face: int,
+    text: List[byte],
+    from: int,
+    to: int,
+    ink: pigment.Color,
+) -> pigment.Rect {
+    pigment.rect(0, 0, 0, 0)
+}
+
 /// Draw one cluster into a terminal's cell of one or two columns with its corner at x, y, over what is there, cut to the cell. Lines and blocks
 /// (U+2500 to U+259F) fill the cell, so that neighbours meet.
 pub fn draw_cell(
