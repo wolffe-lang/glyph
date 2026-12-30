@@ -431,6 +431,10 @@ def rows():
     # The same characters in one face after another, in dark ink and in light, in one column and in two, and all of it again.
     each = [x for font in ("plain", "digits") for y, ink in ((0, "#000000"), (18, "#ffffff")) for x in (f"font {font} 832", f"ink {ink}", f"cells {2 if font == 'plain' else 50} {y} AV17", "stats", f"wide 0 {y + 40} AV17", "stats")]
     out["cells.again"] = ("drawing", ["scene again@", "picture 100 80 BGRX #808080", *each, *each], True, {})
+    # The same with shades, lines and blocks, beside letters.
+    signs = "A\u2592\u2500\u2502\u2588\u2591\u253c\u259fz"
+    each = [x for font in ("JetBrainsMono-Regular", "JetBrainsMono-Bold") for y, ink in ((0, "#000000"), (18, "#ffffff")) for x in (f"font {font} 832", f"ink {ink}", f"cells {2 if font == 'JetBrainsMono-Regular' else 80} {y} {signs}", "stats", f"wide 0 {y + 40} {signs[:5]}", "stats")]
+    out["cells.signs"] = ("drawing", ["scene signs@", "picture 160 80 BGRX #808080", *each, *each], False, {})
     out["draw.steady"] = ("drawing", [x for room, how, n, size in ((1 << 21, "again", 300, 832), (200000, "many", 300, 25600), (0, "again", 300, 25600)) for x in (
         f"scene steady@{room}", f"room {room}", "picture 60 60 BGRX #ffffff", f"font Inter-Regular {size}", "ink #336699", "text 0 40 MW@8", f"{how} {n} 0 40 MW@8")]
                           # Pictures first made in scratch memory of the caller's are there after it is gone. When the checked machine knows that (wolf-lang#1576),
