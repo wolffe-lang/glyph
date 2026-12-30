@@ -89,7 +89,8 @@ pub struct Book {
     quick: List[Quick],
     faces: List[Face],
     shelf: Shelf,
-    // For `draw_cells_on`: what the ink of the last long run gives on its paper, once there was one; and how often that was mixed.
+    // For `draw_cells_on`: what the ink of the last long run gives on its paper; and how often that was mixed. One run fills it and later ones read it,
+    // so its room comes with the book and lives as long, whatever region a run is drawn in. Empty if there was no memory for it.
     table: List[pigment.Mixes],
     mixed: int,
 }
@@ -101,15 +102,26 @@ pub fn book() -> Book {
         quick: List[Quick](),
         faces: List[Face](),
         shelf: shelf(limits.ROOM),
-        table: List[pigment.Mixes](),
+        table: room_to_mix(),
         mixed: 0,
     }
 }
 
-/// Give back the pictures. A book that never drew has none.
+fn room_to_mix() -> List[pigment.Mixes] {
+    var out = List[pigment.Mixes]()
+    let t = pigment.mixes() else |_| { return out }
+    (mut out).push(t)
+    out
+}
+
+/// Give back the pictures, and the 1,024 bytes that `draw_cells_on` mixes in.
 pub fn end_book(take k: Book) {
     var s = k.shelf
     end_shelf(mut s)
+    for i in 0..k.table.len {
+        let t = copy k.table[i]
+        pigment.end_mixes(take t)
+    }
 }
 
 /// Take in a font from the bytes of its file, and answer its number.

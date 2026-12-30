@@ -1,9 +1,93 @@
 //! Cells of a terminal with their paper.
 
+use glyph.unicode
 use pigment
+
+// From so many cells on, a run in other colours than the last one mixes the table of pixels anew. A shorter run is quicker without, by the count of
+// instructions and by the time on x86-64. It is no limit: the pixels are the same either way.
+const LONG: int = 6
+
+// A cluster in some bytes: where it ends, its first character that is not silent, or -1, and whether it is one character.
+struct Part {
+    end: int,
+    first: int,
+    alone: bool,
+}
+
+// The character at a place, where all that is not UTF-8 is U+FFFD, and how many bytes it has.
+struct Read {
+    cp: int,
+    bytes: int,
+}
+
+fn read_at(text: List[byte], i: int, end: int) -> Read {
+    let n = character_at(text, i, end)
+    if n < 0 then return Read { cp: 0xfffd, bytes: -n }
+    var cp = text[i] as int
+    if n > 1 { cp = cp & 127 >> n }
+    for k in 1..n { cp = cp * 64 + (text[i + k] as int & 63) }
+    Read { cp: cp, bytes: n }
+}
+
+fn part_at(text: List[byte], i: int, end: int) -> Part {
+    // Two characters of ASCII never share a cluster, but for a line's end.
+    let c = text[i] as int
+    if c >= 32 && c < 127 && (i + 1 >= end || text[i + 1] as int < 128) {
+        return Part { end: i + 1, first: c, alone: true }
+    }
+    var st = unicode.gb_init()
+    var at = i
+    var first: int = -1
+    var count: int = 0
+    while at < end {
+        let r = read_at(text, at, end)
+        if unicode.gb_boundary(mut st, r.cp) && at > i { break }
+        if first < 0 && !is_silent(r.cp) { first = r.cp }
+        count += 1
+        at += r.bytes
+    }
+    Part { end: at, first: first, alone: count == 1 }
+}
+
+// How many cells a run has.
+fn count_of(text: List[byte], from: int, end: int) -> int {
+    var count: int = 0
+    var i = from
+    while i < end {
+        // As in `part_at`: most text is this, and is counted at once.
+        let c = text[i] as int
+        if c >= 32 && c < 127 && (i + 1 >= end || text[i + 1] as int < 128) {
+            i += 1
+        } else {
+            i = part_at(text, i, end).end
+        }
+        count += 1
+    }
+    count
+}
+
+// Whether the table has the pixels of this ink on this paper, for a run of so many cells, which mixes it if it is long.
+fn is_ready(
+    mut k: Book,
+    b: pigment.Bitmap,
+    count: int,
+    ink: pigment.Color,
+    paper: pigment.Color,
+) -> bool {
+    if k.table.len == 0 then return false
+    if pigment.is_mixed(k.table[0], b, ink, paper) then return true
+    if count < LONG then return false
+    pigment.mix(mut k.table[0], b, ink, paper)
+    k.mixed += 1
+    true
+}
 
 /// Draw a run of cells: for each cluster of the bytes `from` to `to` one of `columns` columns, the first with its corner at x, y and each next one to
 /// its right. In each the paper replaces all that was there, and `draw_cell` draws the cluster on it. The bytes are taken as `draw_bytes` takes them.
+///
+/// Of a long run the pixels that this ink gives on this paper are mixed into a table, and later runs in the same colours read it. The table is the
+/// book's: its room is asked for in `book` and given back in `end_book`. So a run may be drawn in a `region` that ends before the next run, and that
+/// one still finds the table whole. Only the book must outlive every run. Nothing of `text` is kept.
 pub fn draw_cells_on(
     mut dst: pigment.Bitmap,
     a: pigment.Area,
@@ -19,4 +103,97 @@ pub fn draw_cells_on(
     paper: pigment.Color,
 ) {
     assert(columns == 1 || columns == 2)
+    let end = if to > text.len then text.len else to
+    var i = if from < 0 then 0 else from
+    if i >= end then return
+    let size = copy k.faces[face].cell
+    let wide = columns * size.wide
+    let light = if is_light(ink) then 1 else 0
+    let count = count_of(text, i, end)
+    let ready = is_ready(mut k, dst, count, ink, paper)
+    // The paper of the whole run goes first. A cell is cut to itself, so none can reach over the next one's paper, and a letter's picture finds its own
+    // paper whole, which is all that `stamp_mixed` asks.
+    pigment.fill(mut dst, a, pigment.rect(x, y, count * wide, size.high), paper)
+    var left = x
+    while i < end {
+        let p = part_at(text, i, end)
+        let block = p.first >= 0x2500 && p.first <= 0x259f
+        // What `draw_cell` notes of a letter that it drew tells where its picture is.
+        let known = if columns == 1 && p.first >= 0 && (p.alone && p.first < ASCII || block) {
+            cell_at(face, p.first, light)
+        } else {
+            -1
+        }
+        var kept: int = -1
+        if known >= 0 && known < k.shelf.cells.len && k.shelf.cells[known] >= 0 {
+            kept = k.shelf.places[k.shelf.cells[known]]
+        }
+        if kept >= 0 {
+            if k.shelf.newest != kept {
+                unlink(mut k.shelf, kept)
+                link(mut k.shelf, kept)
+            }
+            let w = k.shelf.pictures[kept].wide
+            let h = k.shelf.pictures[kept].high
+            if w > 0 {
+                let at_x = left + k.shelf.cells[known + 1] + k.shelf.pictures[kept].left
+                let at_y = y + (if block then 0 else size.base) + k.shelf.pictures[kept].top
+                // Most pictures lie inside of their cell, and then there is nothing to cut.
+                let whole = at_x >= left &&
+                    at_x + w <= left + wide &&
+                    at_y >= y &&
+                    at_y + h <= y + size.high
+                let within = if whole {
+                    copy a
+                } else {
+                    pigment.clipped(a, pigment.rect(left, y, wide, size.high))
+                }
+                let all = pigment.rect(0, 0, w, h)
+                if ready {
+                    pigment.stamp_mixed(
+                        mut dst,
+                        within,
+                        at_x,
+                        at_y,
+                        k.shelf.pictures[kept].m,
+                        all,
+                        k.table[0],
+                    )
+                } else {
+                    pigment.stamp(mut dst, within, at_x, at_y, k.shelf.pictures[kept].m, all, ink)
+                }
+            }
+        } else if p.first >= 0 {
+            put_part(mut dst, a, left, y, mut k, face, text, i, p, columns, ink)
+        }
+        left += wide
+        i = p.end
+    }
+}
+
+// Draw a cluster whose picture is not known yet, or that has several.
+fn put_part(
+    mut dst: pigment.Bitmap,
+    a: pigment.Area,
+    x: int,
+    y: int,
+    mut k: Book,
+    face: int,
+    text: List[byte],
+    from: int,
+    p: Part,
+    columns: int,
+    ink: pigment.Color,
+) {
+    let c = copy k.faces[face]
+    let wide = columns * c.cell.wide
+    let within = pigment.clipped(a, pigment.rect(x, y, wide, c.cell.high))
+    if put_first(mut dst, within, x, y, mut k, face, p.first, p.alone, columns, ink) then return
+    var units: int = 0
+    region work {
+        let s = text_of(text, from, p.end)
+        units = units_of(k.fonts[c.font], k.quick[c.font], c.even, s)
+        lay(mut k, face, s)
+    }
+    put_spread(mut dst, within, x, y, mut k, face, units, columns, ink)
 }

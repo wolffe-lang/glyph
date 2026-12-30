@@ -406,7 +406,7 @@ fn mended(part: List[byte]) -> str {
     var out = List[byte]()
     var i: int = 0
     while i < part.len {
-        let n = character_at(part, i)
+        let n = character_at(part, i, part.len)
         if n > 0 {
             for k in i..i + n { (mut out).push(part[k]) }
             i += n
@@ -420,9 +420,9 @@ fn mended(part: List[byte]) -> str {
     str_from_utf8(out) else |_| ""
 }
 
-// How many bytes the character at a place has; or, below 0, how many bytes there only begin one, at least 1. The second byte has narrower
+// How many bytes the character at a place before `end` has; or, below 0, how many bytes there only begin one, at least 1. The second byte has narrower
 // bounds after some first ones: Unicode 16.0, table 3-7.
-fn character_at(part: List[byte], i: int) -> int {
+fn character_at(part: List[byte], i: int, end: int) -> int {
     let c = part[i] as int
     if c < 0x80 then return 1
     if c < 0xc2 || c > 0xf4 then return -1
@@ -430,7 +430,7 @@ fn character_at(part: List[byte], i: int) -> int {
     var low: int = if c == 0xe0 then 0xa0 else if c == 0xf0 then 0x90 else 0x80
     var high: int = if c == 0xed then 0x9f else if c == 0xf4 then 0x8f else 0xbf
     for k in 1..n {
-        if i + k >= part.len then return -k
+        if i + k >= end then return -k
         let d = part[i + k] as int
         if d < low || d > high then return -k
         low = 0x80
@@ -497,6 +497,37 @@ pub fn draw_cell(
             return
         }
     }
+    if put_first(mut dst, within, x, y, mut k, face, first, cluster.len == 1, columns, ink) then return
+    let units = units_of(k.fonts[c.font], k.quick[c.font], c.even, cluster)
+    lay(mut k, face, cluster)
+    put_spread(mut dst, within, x, y, mut k, face, units, columns, ink)
+}
+
+// Draw the first character of a cluster into its cell, whether or not its picture is there, and note where that is; or a box if the font lacks it.
+// False, and nothing is drawn, if the cluster must be laid out first: it has more than this one, or it is not an ordinary glyph.
+fn put_first(
+    mut dst: pigment.Bitmap,
+    within: pigment.Area,
+    x: int,
+    y: int,
+    mut k: Book,
+    face: int,
+    first: int,
+    alone: bool,
+    columns: int,
+    ink: pigment.Color,
+) -> bool {
+    let c = copy k.faces[face]
+    let size = copy c.cell
+    let wide = columns * size.wide
+    var t = Touched { left: 0, top: 0, right: 0, bottom: 0 }
+    let light = if is_light(ink) then 1 else 0
+    let block = first >= 0x2500 && first <= 0x259f
+    let known = if columns == 1 && (alone && first < ASCII || block) {
+        cell_at(face, first, light)
+    } else {
+        -1
+    }
     let i = look(k.fonts[c.font], k.quick[c.font], first)
     let g = i & NONE
     let whole = 2 * (STRETCHED + columns - 1) + light
@@ -504,7 +535,7 @@ pub fn draw_cell(
         let shade = k.fonts[c.font].glyphs + first - 0x2591
         if put_glyph(mut dst, within, x, y, mut k, face, shade, whole, ink, mut t) {
             if known >= 0 { note_block(mut k, known, face, shade, whole) }
-            return
+            return true
         }
     } else if g > 0 &&
         block &&
@@ -512,9 +543,9 @@ pub fn draw_cell(
         k.fonts[c.font].ascent > k.fonts[c.font].descent {
         if put_glyph(mut dst, within, x, y, mut k, face, g, whole, ink, mut t) {
             if known >= 0 { note_block(mut k, known, face, g, whole) }
-            return
+            return true
         }
-    } else if cluster.len == 1 && c.even < 0 && is_plain(k.fonts[c.font], k.quick[c.font], i) {
+    } else if alone && c.even < 0 && is_plain(k.fonts[c.font], k.quick[c.font], i) {
         // It begins where a line of it does.
         let far = at(
             scale_of(k.fonts[c.font], c.size),
@@ -529,14 +560,30 @@ pub fn draw_cell(
                 let place = place_of(mut k.shelf, face, k.fonts[c.font].glyphs, g, way)
                 note_cell(mut k.shelf, known, place, right)
             }
-            return
+            return true
         }
     } else {
-        let units = units_of(k.fonts[c.font], k.quick[c.font], c.even, cluster)
-        let start = sfnt.half(256 * wide - at(scale_of(k.fonts[c.font], c.size), units), 128)
-        lay(mut k, face, cluster)
-        put_places(mut dst, within, x, y + size.base, start, wide, mut k, face, ink, mut t)
-        return
+        return false
     }
     put_cell_box(mut dst, within, x, y + size.base, wide, k.fonts[c.font], c.size, ink, mut t)
+    true
+}
+
+// Draw the line that was laid last, `units` long, into the middle of a cell.
+fn put_spread(
+    mut dst: pigment.Bitmap,
+    within: pigment.Area,
+    x: int,
+    y: int,
+    mut k: Book,
+    face: int,
+    units: int,
+    columns: int,
+    ink: pigment.Color,
+) {
+    let c = copy k.faces[face]
+    let wide = columns * c.cell.wide
+    let start = sfnt.half(256 * wide - at(scale_of(k.fonts[c.font], c.size), units), 128)
+    var t = Touched { left: 0, top: 0, right: 0, bottom: 0 }
+    put_places(mut dst, within, x, y + c.cell.base, start, wide, mut k, face, ink, mut t)
 }
