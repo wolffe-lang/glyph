@@ -55,7 +55,7 @@ COUNTS = {
     "count.shade": ("shades", "a cell with a shade", {"darwin": 900, "linux": 980}),
     "count.box": ("boxes", "a cell with a line or block", {"darwin": 900, "linux": 980}),
     "count.line": ("lines", "a letter of a line", {"darwin": 624, "linux": 716}),
-    "count.run": ("run", "a cell of a run with its paper and pixels", {"darwin": 1140, "linux": 1140}),
+    "count.run": ("run", "a cell of a run with its paper and pixels", {"darwin": 940, "linux": 1140}),
     "count.bytes": ("bytes", "a letter of a line from bytes", {"darwin": 660, "linux": 755}),
 }
 # Runs of cells with their paper whose colours change so often that the table of mixed pixels helps least, with their pixels: as many instructions as a
