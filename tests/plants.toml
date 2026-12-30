@@ -383,7 +383,7 @@ red = ["cache.same", "draw.random", "draw.small", "picture.even"]
 [[plant]]
 name = "begin a single character at the cell's left edge"
 file = "draw.lu"
-within = "pub fn draw_cell("
+within = "fn put_first("
 edits = [["let start = sfnt.half(256 * wide - far, 128)", "let start = far - far"]]
 red = ["cache.same", "cells.again", "cells.signs", "draw.forged", "draw.random", "draw.small", "picture.cells.26", "picture.small.cells"]
 
@@ -550,7 +550,7 @@ red = ["draw.bytes", "draw.bytes.small", "draw.bytes.random"]
 name = "put a sign for each byte of a broken character"
 file = "draw.lu"
 within = "fn character_at("
-edits = [["if i + k >= part.len then return -k", "if i + k >= part.len then return -1"]]
+edits = [["if i + k >= end then return -k", "if i + k >= end then return -1"]]
 red = ["draw.bytes", "draw.bytes.small", "draw.bytes.random"]
 
 [[plant]]
@@ -591,13 +591,118 @@ red = ["cells.signs"]
 [[plant]]
 name = "forget the picture of a shade"
 file = "draw.lu"
-within = "pub fn draw_cell("
+within = "fn put_first("
 edits = [["if known >= 0 { note_block(mut k, known, face, shade, whole) }", ""]]
 red = ["count.shade"]
 
 [[plant]]
 name = "forget the picture of a line or block"
 file = "draw.lu"
-within = "pub fn draw_cell("
+within = "fn put_first("
 edits = [["if known >= 0 { note_block(mut k, known, face, g, whole) }", ""]]
 red = ["count.box"]
+
+[[plant]]
+name = "use the table whatever it was mixed for"
+file = "cells.lu"
+within = "fn is_ready("
+edits = [["if pigment.is_mixed(k.table[0], b, ink, paper) then return true", "if k.table.len > 0 then return true"]]
+red = ["cells.on"]
+
+[[plant]]
+name = "mix the table for every run"
+file = "cells.lu"
+within = "fn is_ready("
+edits = [["if count < LONG then return false", ""]]
+red = ["cells.on.table"]
+
+[[plant]]
+name = "never mix the table"
+file = "cells.lu"
+within = "fn is_ready("
+edits = [["if count < LONG then return false", "if count >= 0 then return false"]]
+red = ["cells.on.table"]
+
+[[plant]]
+name = "begin every cell after the first a pixel off"
+file = "cells.lu"
+within = "pub fn draw_cells_on("
+edits = [["left += wide", "left += wide\n        if left == x + wide { left += 1 }"]]
+red = ["cells.on"]
+
+[[plant]]
+name = "lay no paper for a run"
+file = "cells.lu"
+within = "pub fn draw_cells_on("
+edits = [["pigment.fill(mut dst, a, pigment.rect(x, y, count * wide, size.high), paper)", ""]]
+red = ["cells.on"]
+
+[[plant]]
+name = "let a letter of a run into the next cell"
+file = "cells.lu"
+within = "pub fn draw_cells_on("
+edits = [["pigment.clipped(a, pigment.rect(left, y, wide, size.high))", "copy a"]]
+red = ["cells.on"]
+
+[[plant]]
+name = "take a picture that reaches out on the right for one inside its cell"
+file = "cells.lu"
+within = "pub fn draw_cells_on("
+edits = [["at_x + w <= left + wide", "at_x + w > left"]]
+red = ["cells.on"]
+
+[[plant]]
+name = "take a picture that reaches out on the left for one inside its cell"
+file = "cells.lu"
+within = "pub fn draw_cells_on("
+edits = [["at_x >= left &&", "at_x + w > left &&"]]
+red = ["cells.on"]
+
+[[plant]]
+name = "cut every picture of a run, although it lies inside its cell"
+file = "cells.lu"
+within = "pub fn draw_cells_on("
+edits = [["let within = if whole {", "let within = if whole && at_x < x {"]]
+red = ["count.run"]
+
+[[plant]]
+name = "do not say that the table used a picture"
+file = "cells.lu"
+within = "pub fn draw_cells_on("
+edits = [["if k.shelf.newest != kept {\n                unlink(mut k.shelf, kept)\n                link(mut k.shelf, kept)\n            }", ""]]
+red = ["cells.on.random"]
+
+[[plant]]
+name = "take each broken byte of a run for a sign of its own"
+file = "cells.lu"
+within = "fn read_at("
+edits = [["bytes: -n", "bytes: 1"]]
+red = ["cells.on"]
+
+[[plant]]
+name = "take a silent character of a run for the first"
+file = "cells.lu"
+within = "fn part_at("
+edits = [["if first < 0 && !is_silent(r.cp) { first = r.cp }", "if first < 0 { first = r.cp }"]]
+red = ["cells.on"]
+
+[[plant]]
+name = "forget the table when the run that mixed it is over"
+file = "cells.lu"
+within = "fn is_ready("
+edits = [["pigment.is_mixed(k.table[0], b, ink, paper)", "count < 0"]]
+red = ["cells.on.short", "cells.on.table"]
+
+[[plant]]
+name = "count a cell too few for the paper of a run"
+file = "cells.lu"
+within = "pub fn draw_cells_on("
+edits = [["pigment.rect(x, y, count * wide, size.high)", "pigment.rect(x, y, (count - 1) * wide, size.high)"]]
+red = ["cells.on"]
+
+[[plant]]
+name = "fill the paper of each cell once more"
+file = "cells.lu"
+within = "pub fn draw_cells_on("
+edits = [["let p = part_at(text, i, end)\n", "let p = part_at(text, i, end)\n        pigment.fill(mut dst, a, pigment.rect(left, y, wide, size.high), paper)\n"]]
+red = ["count.run", "count.fives"]
