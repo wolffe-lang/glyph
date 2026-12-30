@@ -60,7 +60,8 @@ when they are asked for, by halving in the lists that are sorted, so nothing is 
 Beside the file there is one table for 1,697 characters that most text is made of: Latin, Greek, Cyrillic, Vietnamese and punctuation. It has their
 glyphs and advances and what the kerning rules must know of them, the kerning of all pairs of ASCII, and that of the pairs of Greek and of Cyrillic
 letters. Without kerning it takes 45 KiB, with the five rules of Inter 105. Every other character is right too, but measured more slowly. A font
-with more than twelve kerning rules has its kerning looked up for all characters but ASCII.
+with more than twelve kerning rules has its kerning looked up for all characters but ASCII. If the kerning of some pair needs more than 16 bits, which
+takes several lookups at their limits, all pairs of these letters are looked up.
 
 The rows `hold` open a font a hundred times and allow each at most 160 KiB beyond its file; one of them has 60,000 glyphs.
 

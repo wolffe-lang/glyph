@@ -569,3 +569,17 @@ file = "line.lu"
 within = "fn look("
 edits = [["(LACKING + 1) * 65536", "33 * 65536"]]
 red = ["cache.same", "draw.random", "draw.small", "line.lines", "line.shorten", "line.text", "picture.missing", "width", "width.small"]
+
+[[plant]]
+name = "write down a sum of kerning that does not fit"
+file = "line.lu"
+within = "fn pairs("
+edits = [["if units < -32768 || units > 32767 then return false", ""]]
+red = ["line.heaped", "line.heaped.small"]
+
+[[plant]]
+name = "take a class that is as large as can be for no class"
+file = "sfnt/layout.lu"
+within = "pub(pkg) fn first_of("
+edits = [["if class < r.rows {", "if class >= 0 {"]]
+red = ["line.heaped", "line.heaped.small"]
