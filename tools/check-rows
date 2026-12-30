@@ -56,13 +56,14 @@ COUNTS = {
     "count.box": ("boxes", "a cell with a line or block", {"darwin": 900, "linux": 980}),
     "count.line": ("lines", "a letter of a line", {"darwin": 624, "linux": 716}),
     "count.run": ("run", "a cell of a run with its paper and pixels", {"darwin": 940, "linux": 1140}),
+    # Runs whose colours change so often that the table of mixed pixels helps least. No limit is more than 3 in 100 above what a fill for each run and
+    # `draw_cell` for each cell take: `main FONT six.old TURNS` and so on, in tests/counting.
+    "count.six": ("six", "a cell of runs of 6 in new colours", {"darwin": 1470, "linux": 1965}),
+    "count.turns": ("turns", "a cell of runs of 6 in two pairs of colours by turns", {"darwin": 1440, "linux": 1915}),
+    "count.fives": ("fives", "a cell of runs of 5 in two pairs of colours by turns", {"darwin": 1513, "linux": 2045}),
+    "count.lone": ("lone", "a single cell in new colours", {"darwin": 2153, "linux": 2680}),
     "count.bytes": ("bytes", "a letter of a line from bytes", {"darwin": 660, "linux": 755}),
 }
-# Runs of cells with their paper whose colours change so often that the table of mixed pixels helps least, with their pixels: as many instructions as a
-# fill for each run and `draw_cell` for each cell take in the same program, and at most 3 in 100 more.
-SHARES = {"count.six": ("six", "runs of 6 in new colours"), "count.turns": ("turns", "runs of 6 in two pairs of colours by turns"),
-          "count.fives": ("fives", "runs of 5 in two pairs of colours by turns"), "count.lone": ("lone", "single cells in new colours")}
-SHARE = 103
 # What `/usr/bin/time -l` may say, and what tools/steps.py must make of it: the row `count.said`. macOS leaves out a processor's counter that is 0.
 PLAIN = "        0.01 real         0.00 user         0.00 sys\n             1294336  maximum resident set size\n                 233  page reclaims\n"
 RETIRED, CYCLES = "            11508157  instructions retired\n", "             7239566  cycles elapsed\n"
@@ -553,7 +554,7 @@ def rows():
                                on(0, 20, 1, "#000000", b"A\xcc\x81\xff\xe4\xb8\xad", word="runagain", each=300), on(50, 20, 1, "#101010", "ab", word="runagain", each=300), "mixed",
                                "ink #eeeeee", on(1, 1, 1, "#203040", "QRSTUV", word="short"), "mixed", "stats"], False, {})
     # On the release build only; tools/steps.py counts.
-    out |= {name: ("counting", [], False, {}) for name in (*COUNTS, *SHARES)}
+    out |= {name: ("counting", [], False, {}) for name in COUNTS}
     fonts["wide"] = make_fonts.wide()
     fonts["narrow"] = make_fonts.narrow(len(fonts["wide"]))
     out |= {name: ("holding", [], False, {}) for name in HELD}
@@ -731,9 +732,9 @@ def main():
             continue
         if program == "counting":
             if "native" in engines:
-                what, one = (COUNTS.get(name) or SHARES[name])[:2]
+                what, one, most = COUNTS[name][0], COUNTS[name][1], COUNTS[name][2][sys.platform]
                 try:
-                    each, old = (steps.steps(["./main.bin", str(ROOT / "fonts/jetbrains-mono/JetBrainsMono-Regular.ttf"), x], WORK / program) / 320 for x in (what, f"{what}.old" if name in SHARES else what))
+                    each = steps.steps(["./main.bin", str(ROOT / "fonts/jetbrains-mono/JetBrainsMono-Regular.ttf"), what], WORK / program) / 320
                 except steps.NotCounted as e:
                     skipped.append(f"{name} native: {e}")
                     continue
@@ -742,14 +743,6 @@ def main():
                     failures.append(f"{name} native: {e}")
                     continue
                 ran += 1
-                if name in SHARES:
-                    said = f"{one} take {each:.0f} instructions a cell, {100 * each / old:.1f} in 100 of {old:.0f} without the table"
-                    if 100 * each > SHARE * old:
-                        failures.append(f"{name} native: {said}, more than {SHARE}")
-                    else:
-                        print(f"PASS {name} native {said}, at most {SHARE}, counted by {steps.COUNTER}")
-                    continue
-                most = COUNTS[name][2][sys.platform]
                 if each > most:
                     failures.append(f"{name} native: {one} takes {each:.0f} instructions, more than {most}")
                 else:
