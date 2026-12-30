@@ -6,7 +6,7 @@
 The fault goes into a copy of the library; the tests stay as they are. Of the rows, the whole ones run on the release build. Exactly
 the rows a plant names must fail, no fewer and no more, so that a row is known to hold what it says. The run starts with the unchanged
 copy, which must be green, so that a gate that is red for another reason cannot pass for a caught fault. With --part 1/2, 2/2 the faults
-are shared out over two runs.
+are shared out over two runs, and over more in the same way.
 
 A row that this machine cannot run catches nothing here (tools/check-rows names it after SKIP). A fault that no other row would catch is then
 skipped too, by name, and is no pass; the last line says how many there are.

@@ -56,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ["1/2", "2/2"]
+        part: ["1/4", "2/4", "3/4", "4/4"]
     name: plants (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -71,8 +71,12 @@ jobs:
 
   # In a job of their own, so that they and the rows each have the whole of their time.
   plants-macos:
-    name: plants (macos-15)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/4", "2/4", "3/4", "4/4"]
+    name: plants (macos-15, ${{ matrix.part }})
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -82,7 +86,7 @@ jobs:
       - name: pigment
         run: python3 -I tools/fetch-pigment
       - name: plants
-        run: python3 -I tools/check-plants
+        run: python3 -I tools/check-plants --part ${{ matrix.part }}
 
   # The released compiler cannot build programs on Linux arm64 yet (wolf-lang#614). Its checked machine and the
   # interpreter run there, so the answers are held to the same rows on that processor too.
