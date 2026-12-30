@@ -610,6 +610,13 @@ edits = [["if pigment.is_mixed(k.table[0], b, ink, paper) then return true", "if
 red = ["cells.on"]
 
 [[plant]]
+name = "use the table for any colours once it was mixed"
+file = "cells.lu"
+within = "fn is_ready("
+edits = [["if pigment.is_mixed(k.table[0], b, ink, paper) then return true", "if k.mixed > 0 then return true"]]
+red = ["cells.on.colours"]
+
+[[plant]]
 name = "mix the table for every run"
 file = "cells.lu"
 within = "fn is_ready("
