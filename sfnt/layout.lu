@@ -356,7 +356,14 @@ struct Said {
 /// What a kerning rule must know of the first glyph of a pair: its class or its number in the list, or -1 if the rule is not about it.
 pub(pkg) fn first_of(f: Font, r: Rule, g: int) -> int {
     let i = number_in(f.source.bytes, r.cover, g)
-    if i < 0 || r.kind == LISTED then i else class_in(f.source.bytes, r.one, g)
+    if i < 0 || r.kind == LISTED then return i
+    let class = class_in(f.source.bytes, r.one, g)
+    // All classes without a row say the same.
+    if class < r.rows {
+        class
+    } else {
+        r.rows
+    }
 }
 
 /// What it must know of the second one: its class. A rule by list asks for the glyph itself.

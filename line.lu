@@ -136,12 +136,14 @@ fn kern(f: sfnt.Font, q: Quick, lookup: int, a: int, b: int) -> int {
     var n: int = 0
     for l in 0..lookup { n += f.kern[l].rules.len }
     for r in f.kern[lookup].rules {
-        let first = if a > NONE && q.rules > 0 {
-            q.first[((a >> 16) - 1) * q.rules + n] as int
+        var first: int = -1
+        if a > NONE && q.rules > 0 {
+            let known = q.first[((a >> 16) - 1) * q.rules + n] as int
+            if known != NONE { first = known }
         } else {
-            sfnt.first_of(f, r, a & NONE)
+            first = sfnt.first_of(f, r, a & NONE)
         }
-        if first >= 0 && first < NONE {
+        if first >= 0 {
             let second = if b > NONE && q.rules > 0 {
                 q.second[((b >> 16) - 1) * q.rules + n] as int
             } else {
@@ -277,23 +279,23 @@ fn quick_of(f: sfnt.Font) -> Quick {
         }
         if all {
             var apart = List[i16]()
-            pairs(f, q, 0, 128, mut apart)
-            q.apart = copy apart
+            if pairs(f, q, 0, 128, mut apart) { q.apart = copy apart }
         }
         // The letter alpha, or a.
         if q.rules > 0 &&
             (q.glyph[GREEK + 0x21] as int > 0 || q.glyph[CYRILLIC + 0x20] as int > 0) {
             var near = List[i16]()
-            pairs(f, q, GREEK, 64, mut near)
-            pairs(f, q, CYRILLIC, 64, mut near)
-            q.near = copy near
+            if pairs(f, q, GREEK, 64, mut near) && pairs(f, q, CYRILLIC, 64, mut near) {
+                q.near = copy near
+            }
         }
     }
     q
 }
 
-// The kerning of all pairs of `n` slots from `base` on, none of them silent.
-fn pairs(f: sfnt.Font, q: Quick, base: int, n: int, mut to: List[i16]) {
+// The kerning of all pairs of `n` slots from `base` on, none of them silent. False if one of them does not fit: each kerning
+// lookup adds up to 32,768 units, and there may be several. Then the list is not used, and pairs are looked up.
+fn pairs(f: sfnt.Font, q: Quick, base: int, n: int, mut to: List[i16]) -> bool {
     for a in base..base + n {
         let begins = if q.rules > 0 then q.begins[a] as int else if f.kern.len > 0 then NONE else 0
         for b in base..base + n {
@@ -306,9 +308,11 @@ fn pairs(f: sfnt.Font, q: Quick, base: int, n: int, mut to: List[i16]) {
                     q.glyph[b] as int + (b + 1) * 65536,
                 )
             }
+            if units < -32768 || units > 32767 then return false
             (mut to).push(units as i16)
         }
     }
+    true
 }
 
 // Note what the kerning rules must know of each character with a slot.
@@ -323,7 +327,7 @@ fn rules_of(f: sfnt.Font, mut q: Quick) {
     for l in f.kern {
         (mut from).push(n)
         n += l.rules.len
-        // Classes are held against `rows`, and NONE must not pass for one.
+        // `first_of` answers at most `rows`, and NONE must not pass for one.
         for r in l.rules {
             if r.rows >= NONE then return
         }
