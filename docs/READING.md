@@ -63,7 +63,8 @@ letters. Without kerning it takes 45 KiB, with the five rules of Inter 105. Ever
 with more than twelve kerning rules has its kerning looked up for all characters but ASCII. If the kerning of some pair needs more than 16 bits, which
 takes several lookups at their limits, all pairs of these letters are looked up.
 
-The rows `hold` open a font a hundred times and allow each at most 160 KiB beyond its file; one of them has 60,000 glyphs.
+The rows `hold` open a font a hundred times and allow each at most 160 KiB beyond its file; one of them has 60,000 glyphs,
+and may hold at most 30 KiB more than a font of 20 glyphs in as large a file.
 
 ## An outline
 

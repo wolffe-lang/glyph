@@ -39,11 +39,13 @@ SECONDS = 300
 FUZZ = 2000
 PROGRAMS = ("read", "lines", "drawing", "counting", "holding")
 # How much an open font may hold beyond the bytes of its file, in KiB: the rows `hold`. What it holds is a table of everyday characters, of 105
-# at most, and up to 35 that the allocator adds. `wide` has 60,000 glyphs that nobody asks for: one byte for each of them would be too much.
+# at most, and up to 35 that the allocator adds. `wide` has 60,000 glyphs that nobody asks for, and may hold little more than `narrow`, a font of 20
+# glyphs in as large a file: half a byte for each of them would be too much.
 HELD = {f"hold.{x}": x for x in ("Inter-Regular", "JetBrainsMono-Regular", "JetBrainsMono-Bold", "JetBrainsMono-Italic", "JetBrainsMono-BoldItalic", "wide")}
 # Here the program hands over the bytes, and its own copy of them stays, since it has no region around the call.
 HELD["hold.given"] = "Inter-Regular"
 BEYOND = 160
+APART = 30
 # The most instructions that a letter may take, all but its pixels, when its picture is there: in a terminal's cell, of which a screen has 26,880,
 # and in a line. A cell has about an eighth more than it takes, on each kind of processor. It took 727 and 852 while every cell looked for its
 # picture anew. A line has 3 in 100 more and no greater room, since a needless call for each letter is 4 in 100.
@@ -448,6 +450,7 @@ def rows():
     # On the release build only; tools/steps.py counts.
     out |= {name: ("counting", [], False, {}) for name in COUNTS}
     fonts["wide"] = make_fonts.wide()
+    fonts["narrow"] = make_fonts.narrow(len(fonts["wide"]))
     out |= {name: ("holding", [], False, {}) for name in HELD}
     # Of the measuring itself: these need no engine and run once.
     out["count.said"] = ("said", [], False, {})
@@ -600,19 +603,26 @@ def main():
         if program == "holding":
             if "native" in engines:
                 ran += 1
-                font, wrong, held = f"fonts/{HELD[name]}.ttf", "", []
-                for count in (21, 121):
-                    got = subprocess.run([sys.executable, "-I", "-c", WATCH, "./main.bin", font, str(count), *(["given"] if name == "hold.given" else [])], cwd=WORK / program, capture_output=True, text=True, timeout=SECONDS)
-                    said, peak = memory.told(got.stderr)
-                    wrong = wrong or (f"ended with {got.returncode} {said[-300:]}" if got.returncode != 0 else memory.over(peak, 1024))
-                    held.append(peak * memory.EACH)
-                # What each of a hundred more adds. By the first of them the memory that opening gives back has been used again, so that nothing
-                # that the program needs once counts.
-                more = (held[1] - held[0]) / 100 / 1024 - len(fonts[HELD[name]]) / 1024 * (2 if name == "hold.given" else 1)
-                if wrong or more > BEYOND:
-                    failures.append(f"{name} native: {wrong or f'an open font holds {more:.0f} KiB beyond its file, more than {BEYOND}'}")
+                wrong, more = "", []
+                for font in [HELD[name]] + ["narrow"] * (name == "hold.wide"):
+                    held = []
+                    for count in (21, 121):
+                        got = subprocess.run([sys.executable, "-I", "-c", WATCH, "./main.bin", f"fonts/{font}.ttf", str(count), *(["given"] if name == "hold.given" else [])], cwd=WORK / program, capture_output=True, text=True, timeout=SECONDS)
+                        said, peak = memory.told(got.stderr)
+                        wrong = wrong or (f"ended with {got.returncode} {said[-300:]}" if got.returncode != 0 else memory.over(peak, 1024))
+                        held.append(peak * memory.EACH)
+                    # What each of a hundred more adds. By the first of them the memory that opening gives back has been used again, so that
+                    # nothing that the program needs once counts.
+                    more.append((held[1] - held[0]) / 100 / 1024 - len(fonts[font]) / 1024 * (2 if name == "hold.given" else 1))
+                apart = more[0] - more[-1]
+                if not wrong and more[0] > BEYOND:
+                    wrong = f"an open font holds {more[0]:.0f} KiB beyond its file, more than {BEYOND}"
+                if not wrong and apart > APART:
+                    wrong = f"an open font holds {apart:.0f} KiB more than one of 20 glyphs, more than {APART}"
+                if wrong:
+                    failures.append(f"{name} native: {wrong}")
                 else:
-                    print(f"PASS {name} native an open font holds {more:.0f} KiB beyond its file, at most {BEYOND}")
+                    print(f"PASS {name} native an open font holds {more[0]:.0f} KiB beyond its file, at most {BEYOND}" + (f", and {apart:.0f} more than one of 20 glyphs, at most {APART}" if len(more) > 1 else ""))
             continue
         if program == "counting":
             if "native" in engines:

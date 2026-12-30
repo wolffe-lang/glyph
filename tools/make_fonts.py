@@ -371,6 +371,14 @@ def wide(count=60000):
     return file(tables(loca=loca + last * more, glyf=glyf, maxp=u32(0x00010000) + u16(count), hmtx=b"".join(u16(a, 0) for a, _ in GLYPHS) + u16(0) * more))
 
 
+def narrow(size):
+    """The made font with its own 20 glyphs, in a file of this many bytes."""
+    room = size - len(file(tables(xtra=b"")))
+    out = file(tables(xtra=bytes(room)))
+    assert room > 0 and len(out) == size
+    return out
+
+
 WOVEN = "AVBovabcdefgh-. \u2026\u0301\u0308017\u2500\u2501\u2588\u2592"
 
 
