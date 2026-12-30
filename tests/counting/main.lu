@@ -1,5 +1,5 @@
-//! Draws four rows of 80 letters, all but the pixels, between two marks: `main FONT cells|lines|bytes TURNS`, as a terminal's cells, as
-//! lines, or as lines from bytes. The
+//! Draws four rows of 80 letters, all but the pixels, between two marks: `main FONT cells|shades|boxes|lines|bytes TURNS`, as a terminal's
+//! cells, the same with shades or with lines and blocks in them, as lines, or as lines from bytes. The
 //! instructions between them are counted by tools/steps.py. Every picture is made before the first mark.
 
 use glyph
@@ -20,6 +20,29 @@ fn put_cells(mut dst: pigment.Bitmap, a: pigment.Area, mut k: glyph.Book, face: 
             let at = (row * 7 + i) % line.len
             let c = line[at..at + 1]
             glyph.draw_cell(mut dst, a, i * size.wide, row * size.high, mut k, face, c, 1, ink)
+        }
+    }
+}
+
+// Cells of signs of three bytes each, one after the other.
+fn put_signs(mut dst: pigment.Bitmap, a: pigment.Area, mut k: glyph.Book, face: int, signs: str) {
+    let ink = pigment.rgb(205, 214, 244)
+    let size = glyph.cells(k, face)
+    let count = signs.len / 3
+    for row in 0..4 {
+        for i in 0..80 {
+            let at = (row + i) % count * 3
+            glyph.draw_cell(
+                mut dst,
+                a,
+                i * size.wide,
+                row * size.high,
+                mut k,
+                face,
+                signs[at..at + 3],
+                1,
+                ink,
+            )
         }
     }
 }
@@ -57,6 +80,10 @@ fn put(
 ) {
     if what == "bytes" {
         put_bytes(mut dst, a, mut k, face, kept)
+    } else if what == "shades" {
+        put_signs(mut dst, a, mut k, face, "▒▓")
+    } else if what == "boxes" {
+        put_signs(mut dst, a, mut k, face, "─│┌┐└┘█▀▄┼")
     } else if what == "lines" {
         put_lines(mut dst, a, mut k, face, line)
     } else {

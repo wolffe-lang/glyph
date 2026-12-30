@@ -96,6 +96,8 @@ draw.fuzz
 draw.large
 draw.scratch
 count.cell
+count.shade
+count.box
 count.line
 count.bytes
 hold.Inter-Regular

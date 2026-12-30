@@ -52,6 +52,8 @@ APART = 30
 # 4 in 100 more, for the copy of them.
 COUNTS = {
     "count.cell": ("cells", "a cell", {"darwin": 560, "linux": 680}),
+    "count.shade": ("shades", "a cell with a shade", {"darwin": 900, "linux": 980}),
+    "count.box": ("boxes", "a cell with a line or block", {"darwin": 900, "linux": 980}),
     "count.line": ("lines", "a letter of a line", {"darwin": 624, "linux": 716}),
     "count.bytes": ("bytes", "a letter of a line from bytes", {"darwin": 2000, "linux": 755}),
 }
