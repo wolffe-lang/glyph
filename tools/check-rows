@@ -49,13 +49,13 @@ APART = 30
 # The most instructions that a letter may take, all but its pixels, when its picture is there: in a terminal's cell, of which a screen has 26,880,
 # and in a line. A cell has about an eighth more than it takes, on each kind of processor. It took 727 and 852 while every cell looked for its
 # picture anew. A line has 3 in 100 more and no greater room, since a needless call for each letter is 4 in 100. From bytes a letter takes
-# 4 in 100 more, for the copy of them.
+# 4 or 5 in 100 more, for the copy of them. Shades, lines and blocks took 1955 and 2061 while a cell did not remember their pictures.
 COUNTS = {
     "count.cell": ("cells", "a cell", {"darwin": 560, "linux": 680}),
     "count.shade": ("shades", "a cell with a shade", {"darwin": 900, "linux": 980}),
     "count.box": ("boxes", "a cell with a line or block", {"darwin": 900, "linux": 980}),
     "count.line": ("lines", "a letter of a line", {"darwin": 624, "linux": 716}),
-    "count.bytes": ("bytes", "a letter of a line from bytes", {"darwin": 2000, "linux": 755}),
+    "count.bytes": ("bytes", "a letter of a line from bytes", {"darwin": 660, "linux": 755}),
 }
 # What `/usr/bin/time -l` may say, and what tools/steps.py must make of it: the row `count.said`. macOS leaves out a processor's counter that is 0.
 PLAIN = "        0.01 real         0.00 user         0.00 sys\n             1294336  maximum resident set size\n                 233  page reclaims\n"
