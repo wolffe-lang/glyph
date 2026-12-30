@@ -517,6 +517,13 @@ def rows():
         if i % 5 == 0:
             asked += [f"area {i % 9 - 3} {i % 7 - 3} {20 + i % 50} {9 + i % 40}"]
     out["cells.on.edges"] = ("drawing", asked, False, {})
+    # Letters whose picture reaches out of its cell on one side only, left, right, above and below, in a cell on another colour than what lies around it.
+    # The first run makes the picture; the next one looks it up in the table, and the short one blends it.
+    asked = []
+    for name, size, letter in (("Inter-Regular", 832, "Y"), (mono, 448, "W"), ("Inter-Regular", 1280, "|"), ("Inter-Regular", 448, "g")):
+        asked += [f"scene reach.{size}.{ord(letter)}@", "picture 160 110 BGRX #808080", f"font {name} {size}", "ink #ffffff"]
+        asked += [on(9, 9, 1, "#000000", letter * 7), on(9, 44, 1, "#000000", letter * 7), on(9, 79, 1, "#400000", letter * 2), "mixed", "stats"]
+    out["cells.on.reach"] = ("drawing", asked, False, {})
     # Who mixes the table: runs of 5, 6 and 7; the same colours in another face, size and format; only one of the two colours another.
     pairs = (("#ffffff", "#000000"), ("#ffffff", "#000001"), ("#fffffe", "#000001"), ("#000000", "#ffffff"))
     asked = ["scene table@", "picture 100 30 BGRX #336699", f"font {mono} 832"]
