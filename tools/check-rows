@@ -471,7 +471,7 @@ def rows():
         "f0 80 80 80 41", "f0 8f bf bf 41", "f0 90 80 41", "f0 9f 98", "f1 80 80 80 41", "f4 8f bf bf 41", "f4 90 80 80 41", "f5 80 80 80 41", "ff fe 41", "41 cc 81 cc 41 cc 81",
         "e4 b8 ad e4 b8 41", "ef bf bd 41", "c3 c3 a9", "f0 9f e4 b8 ad", "00 41", "41 00 80 56")]
     out["draw.bytes"] = ("drawing", from_bytes("bytes", "plain", whole + broken) + from_bytes("bytes.parts", "plain", parts) + from_bytes("bytes.sign", "JetBrainsMono-Regular", broken), False, {})
-    out["draw.bytes.small"] = ("drawing", from_bytes("bytes.small", "plain", whole[:6] + broken), True, {})
+    out["draw.bytes.small"] = ("drawing", from_bytes("bytes.small", "plain", whole[:6] + broken + 4 * [(0, 15, 0, 9, bytes.fromhex("41ccff56"))]), True, {})
     r, odd = random.Random(7), []
     for _ in range(1500):
         data = b"".join(r.choice((bytes([r.randrange(256)]), r.choice(mixed_texts(1)[0]).encode() if r.random() < 0.3 else b"A", mixed[(i := r.randrange(len(mixed))):i + r.randrange(1, 4)])) for _ in range(r.randrange(1, 7)))
