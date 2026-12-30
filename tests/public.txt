@@ -33,3 +33,4 @@ fn cells
 fn draw
 fn draw_bytes
 fn draw_cell
+fn draw_cells_on

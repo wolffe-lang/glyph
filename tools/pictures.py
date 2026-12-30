@@ -35,6 +35,8 @@ class Shelf:
 
     def __init__(self):
         self.room, self.kept, self.made, self.dropped, self.bad = ROOM, {}, 0, 0, set()
+        # The colours of the table of mixed pixels, and how often it was mixed.
+        self.table, self.mixed = None, 0
 
     def shrink(self, more):
         while self.kept and sum(self.kept.values()) + more > self.room:
@@ -279,6 +281,20 @@ class Canvas:
                 right = max(left + 1, x + half(p.at(u + p.font.advance[g]) + 64 * start, 256) - 1)
                 self.frame(left, base, right, tall, thick, ink)
 
+    def run(self, p, x, y, columns, text, ink, paper, singly=False):
+        """One cell for each cluster, all of it paper first. A table of mixed pixels is there for the run before, or for one of 6 cells or more."""
+        all_ = clusters(text)
+        key = (ink, paper, self.form)
+        if all_ and not singly and self.shelf.table != key and len(all_) >= 6:
+            self.shelf.table, self.shelf.mixed = key, self.shelf.mixed + 1
+        across = columns * p.wide
+        for i, cluster in enumerate(all_):
+            at = x + i * across
+            for v in range(max(y, self.clip[1]), min(y + p.high, self.clip[3])):
+                for u in range(max(at, self.clip[0]), min(at + across, self.clip[2])):
+                    self.px[v][u] = (255, *paper[1:]) if self.form == "BGRX" else paper
+            self.cell(p, at, y, columns, cluster, ink)
+
     def cell(self, p, x, y, columns, cluster, ink):
         across = columns * p.wide
         old = self.clip
@@ -344,6 +360,25 @@ def draw(scene, fonts, plain, said=None, shelf=None):
                 columns = 2 if word == "wide" or 0x1100 <= ord(cluster[0]) <= 0x115F or 0x2E80 <= ord(cluster[0]) <= 0xFFDC or ord(cluster[0]) >= 0x1F300 else 1
                 c.cell(p, at, int(y), columns, cluster, ink)
                 at += columns * p.wide
+        elif word in ("run", "runagain", "twin"):
+            # `twin` says how many cells each piece has; the library draws the same a second time without this call and compares.
+            each, x, y, columns, a, z, on, data = rest.split(" ")
+            seen = bytes.fromhex(data)[max(0, int(a)):max(0, int(z))].decode("utf-8", "replace")
+            all_ = clusters(seen)
+            each = int(each) if word == "twin" else len(all_) or 1
+            for i in range(0, len(all_), each):
+                # The library's `twin` draws each piece singly first, on a copy: the pictures are used twice, and the picture is the same.
+                for singly in (True, False) if word == "twin" else (False,):
+                    c.run(p, int(x) + i * int(columns) * p.wide, int(y), int(columns), "".join(all_[i:i + each]), ink, colour(on), singly)
+            if word != "run":
+                said.append("twin same" if word == "twin" else "again 0")
+        elif word == "short":
+            # All of the bytes in one run, and below it the first two of them in another.
+            _, x, y, columns, _, _, on, data = rest.split(" ")
+            for n, part in enumerate((bytes.fromhex(data), bytes.fromhex(data)[:2])):
+                c.run(p, int(x), int(y) + n * p.high, int(columns), part.decode(), ink, colour(on))
+        elif word == "mixed":
+            said.append(f"mixed {shelf.mixed}")
         elif word == "room":
             shelf.room = max(0, int(rest))
             shelf.shrink(0)

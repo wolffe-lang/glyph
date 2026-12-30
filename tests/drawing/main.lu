@@ -105,6 +105,65 @@ fn put_cells(
     }
 }
 
+// Draw a run in pieces of `each` cells, and on a copy of what was there the same with a fill and `draw_cell`; say where they differ first.
+fn twin(
+    mut b: pigment.Bitmap,
+    a: pigment.Area,
+    x: int,
+    y: int,
+    mut k: glyph.Book,
+    face: int,
+    data: List[byte],
+    each: int,
+    columns: int,
+    ink: pigment.Color,
+    paper: pigment.Color,
+) -> str {
+    var other = pigment.clone(b) else |_| { return "no memory" }
+    let s = str_from_utf8(data) else |_| ""
+    let size = glyph.cells(k, face)
+    let wide = columns * size.wide
+    var i: int = 0
+    var cell: int = 0
+    var begin: int = 0
+    while i < s.len {
+        let next = glyph.next_cluster(s, i)
+        let at = x + cell * wide
+        pigment.fill(mut other, a, pigment.rect(at, y, wide, size.high), paper)
+        glyph.draw_cell(mut other, a, at, y, mut k, face, s[i..next], columns, ink)
+        cell += 1
+        i = next
+        if cell % each == 0 || i == s.len {
+            let first = (cell - 1) / each * each
+            glyph.draw_cells_on(
+                mut b,
+                a,
+                x + first * wide,
+                y,
+                mut k,
+                face,
+                data,
+                begin,
+                i,
+                columns,
+                ink,
+                paper,
+            )
+            begin = i
+        }
+    }
+    var out = "same"
+    for v in 0..pigment.height(b) {
+        for u in 0..pigment.width(b) {
+            if out == "same" && pigment.pixel(b, u, v) != pigment.pixel(other, u, v) {
+                out = "differs at {u} {v}"
+            }
+        }
+    }
+    pigment.end_bitmap(take other)
+    out
+}
+
 // Bytes from their digits, two for each.
 fn unhexed(s: str) -> List[byte] {
     var out = List[byte]()
@@ -258,6 +317,117 @@ fn main() -> int {
                     kept = region_bytes(watch)
                 }
                 print("again {kept}")
+            },
+            "run" | "runagain" | "twin" => {
+                let w = words_of(rest, 7)
+                let data = unhexed(w[7])
+                let paper = pigment.hex(w[6]) else |_| { return 1 }
+                let x = number(w[1])
+                let y = number(w[2])
+                let columns = number(w[3])
+                let from = number(w[4])
+                let to = number(w[5])
+                if word == "twin" {
+                    let said = twin(
+                        mut b,
+                        a,
+                        x,
+                        y,
+                        mut k,
+                        face,
+                        data,
+                        number(w[0]),
+                        columns,
+                        ink,
+                        paper,
+                    )
+                    print("twin {said}")
+                } else {
+                    glyph.draw_cells_on(
+                        mut b,
+                        a,
+                        x,
+                        y,
+                        mut k,
+                        face,
+                        data,
+                        from,
+                        to,
+                        columns,
+                        ink,
+                        paper,
+                    )
+                }
+                if word == "runagain" {
+                    var kept: int = 0
+                    region watch {
+                        for i in 0..number(w[0]) {
+                            glyph.draw_cells_on(
+                                mut b,
+                                a,
+                                x,
+                                y,
+                                mut k,
+                                face,
+                                data,
+                                from,
+                                to,
+                                columns,
+                                ink,
+                                paper,
+                            )
+                        }
+                        kept = region_bytes(watch)
+                    }
+                    print("again {kept}")
+                }
+            },
+            "short" => {
+                // Two runs with one table, each in a region that ends with it. The bytes are the region's too.
+                let w = words_of(rest, 7)
+                let paper = pigment.hex(w[6]) else |_| { return 1 }
+                let x = number(w[1])
+                let y = number(w[2])
+                let columns = number(w[3])
+                let below = y + glyph.cells(k, face).high
+                region one {
+                    let data = unhexed(w[7])
+                    glyph.draw_cells_on(
+                        mut b,
+                        a,
+                        x,
+                        y,
+                        mut k,
+                        face,
+                        data,
+                        0,
+                        data.len,
+                        columns,
+                        ink,
+                        paper,
+                    )
+                }
+                region two {
+                    let data = unhexed(w[7])
+                    glyph.draw_cells_on(
+                        mut b,
+                        a,
+                        x,
+                        below,
+                        mut k,
+                        face,
+                        data,
+                        0,
+                        2,
+                        columns,
+                        ink,
+                        paper,
+                    )
+                }
+            },
+            "mixed" => {
+                let s = glyph.stats(k)
+                print("mixed {s.mixed}")
             },
             "cells" | "wide" => {
                 let w = words_of(rest, 2)

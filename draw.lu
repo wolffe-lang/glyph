@@ -18,6 +18,7 @@ pub struct Stats {
     pub made: int,
     pub dropped: int,
     pub bad: int,
+    pub mixed: int,
 }
 
 /// How a book's pictures are doing.
@@ -28,6 +29,7 @@ pub fn stats(k: Book) -> Stats {
         made: k.shelf.made,
         dropped: k.shelf.dropped,
         bad: k.shelf.bad,
+        mixed: k.mixed,
     }
 }
 

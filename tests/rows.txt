@@ -87,6 +87,13 @@ draw.random
 draw.small
 cache.order
 draw.steady
+cells.on
+cells.on.small
+cells.on.edges
+cells.on.table
+cells.on.short
+cells.on.random
+cells.on.steady
 draw.bytes
 draw.bytes.small
 draw.bytes.random
@@ -99,6 +106,11 @@ count.cell
 count.shade
 count.box
 count.line
+count.run
+count.six
+count.turns
+count.fives
+count.lone
 count.bytes
 hold.Inter-Regular
 hold.JetBrainsMono-Regular

@@ -55,8 +55,14 @@ COUNTS = {
     "count.shade": ("shades", "a cell with a shade", {"darwin": 900, "linux": 980}),
     "count.box": ("boxes", "a cell with a line or block", {"darwin": 900, "linux": 980}),
     "count.line": ("lines", "a letter of a line", {"darwin": 624, "linux": 716}),
+    "count.run": ("run", "a cell of a run with its paper and pixels", {"darwin": 1140, "linux": 1140}),
     "count.bytes": ("bytes", "a letter of a line from bytes", {"darwin": 660, "linux": 755}),
 }
+# Runs of cells with their paper whose colours change so often that the table of mixed pixels helps least, with their pixels: as many instructions as a
+# fill for each run and `draw_cell` for each cell take in the same program, and at most 3 in 100 more.
+SHARES = {"count.six": ("six", "runs of 6 in new colours"), "count.turns": ("turns", "runs of 6 in two pairs of colours by turns"),
+          "count.fives": ("fives", "runs of 5 in two pairs of colours by turns"), "count.lone": ("lone", "single cells in new colours")}
+SHARE = 103
 # What `/usr/bin/time -l` may say, and what tools/steps.py must make of it: the row `count.said`. macOS leaves out a processor's counter that is 0.
 PLAIN = "        0.01 real         0.00 user         0.00 sys\n             1294336  maximum resident set size\n                 233  page reclaims\n"
 RETIRED, CYCLES = "            11508157  instructions retired\n", "             7239566  cycles elapsed\n"
@@ -484,8 +490,70 @@ def rows():
         odd.append((r.randrange(-9, 30), 15, r.randrange(-1, 3), r.randrange(0, len(data) + 2), data))
     out["draw.bytes.random"] = ("drawing", from_bytes("bytes.random", "digits", odd), False, {})
     out["draw.bytes.steady"] = ("drawing", ["scene bytes.steady", "picture 60 60 BGRX #ffffff", "font Inter-Regular 832", "ink #336699", f"bytesagain 300 0 40 {'MWé'.encode().hex()}", "bytesagain 300 0 40 4dff80c357"], False, {})
+    # Cells with their paper, in one pass where that is quicker. A run is asked for as `run 0 X Y COLUMNS FROM TO PAPER BYTES`.
+    mono = "JetBrainsMono-Regular"
+
+    def on(x, y, columns, paper, data, a=0, z=999, word="run", each=0):
+        return f"{word} {each} {x} {y} {columns} {a} {z} {paper} {(data if isinstance(data, bytes) else data.encode()).hex()}"
+    kinds = ["The quick 7", "A\u0301B e\u0308o\u0301\u0302x", "   ", "a\u200bb\u200b", "\u4e2dA\u6587", "A\u2592\u2502\u2588z\u2500", "caf\u00e9 \u0416\u03a9", "ab\r\ncd\te", "i", "WMW@#", "\U0001f468\u200d\U0001f469A",
+             b"A\xe4\xb8B\xffC\xc3", b"\x80\x80", b"ok\xf0\x9f\x98", ""]
+    asked = []
+    for form in ("BGRX", "BGRA"):
+        for name, size in ((mono, 832), ("JetBrainsMono-Bold", 1664), ("Inter-Regular", 832), ("digits", 832)):
+            step = 17 if size == 832 else 34
+            asked += [f"scene on.{form}.{name}@", f"picture 200 {step * 8 + 4} {form} #80808080", f"font {name} {size}"]
+            for i, x in enumerate(kinds):
+                ink, paper = (("#cdd6f4", "#1e1e2e"), ("#102030", "#f0f0e0"), ("#ff000080", "#00ff0040"), ("#ffffff", "#ffffff00"))[i // 4 % 4]
+                asked += [f"ink {ink}", on(2 + 100 * (i % 2), i // 2 * step, 1 + (i in (4, 9)), paper, x)]
+            asked += ["stats", "mixed"]
+        asked += [f"scene on.even.{form}@", f"picture 120 20 {form} #000000", "font digits 832 even", "ink #ffffff", on(0, 1, 1, "#204060", "10 711"), on(60, 1, 1, "#204060", "1A"), "mixed"]
+    out["cells.on"] = ("drawing", asked, False, {})
+    out["cells.on.small"] = ("drawing", ["scene on.small@", "picture 90 40 BGRA #80808080", "font plain 832", "ink #cdd6f4", on(1, 1, 1, "#1e1e2e", "AVo cA"), on(1, 20, 1, "#1e1e2e", "o"),
+                              on(20, 20, 2, "#1e1e2e80", b"A\xcc\x81\xe4\xb8"), on(60, 20, 1, "#ffffff", "AV"), "mixed", "stats"], True, {})
+    asked = ["scene edges@", "picture 61 40 BGRA #336699", f"font {mono} 832", "ink #ffffff", "area 7 6 41 25"]
+    for i, (x, y) in enumerate((x, y) for y in (-20, -11, 0, 1, 6, 14, 25, 31, 40, 90) for x in (-90, -33, -5, 0, 7, 8, 30, 47, 48, 61, 400)):
+        asked += [on(x, y, 1 + i % 2, ("#000000", "#00000080", "#202020")[i % 3], ("Wgy|@,", "M", "gW\u2588j")[i % 3])]
+        if i % 5 == 0:
+            asked += [f"area {i % 9 - 3} {i % 7 - 3} {20 + i % 50} {9 + i % 40}"]
+    out["cells.on.edges"] = ("drawing", asked, False, {})
+    # Who mixes the table: runs of 5, 6 and 7; the same colours in another face, size and format; only one of the two colours another.
+    pairs = (("#ffffff", "#000000"), ("#ffffff", "#000001"), ("#fffffe", "#000001"), ("#000000", "#ffffff"))
+    asked = ["scene table@", "picture 100 30 BGRX #336699", f"font {mono} 832"]
+    for n, k in ((5, 0), (6, 0), (1, 0), (5, 0), (7, 1), (5, 0), (6, 0), (6, 2), (6, 1), (5, 3), (7, 3), (0, 0), (1, 3)):
+        asked += [f"ink {pairs[k][0]}", on(1, 1, 1, pairs[k][1], "Wgy|@,M"[:n]), "mixed"]
+    asked += ["font JetBrainsMono-Bold 832", on(1, 1, 1, pairs[3][1], "ab"), "mixed", f"font {mono} 1000", on(1, 1, 1, pairs[3][1], "ab"), "mixed",
+               "scene table.2@", "picture 100 30 BGRA #336699", f"font {mono} 832", "ink #000000", on(1, 1, 1, "#ffffff", "ab"), "mixed", on(1, 1, 1, "#ffffff", "abcdef"), "mixed", on(1, 1, 1, "#ffffff", "a"), "mixed"]
+    out["cells.on.table"] = ("drawing", asked, False, {})
+    r, asked = random.Random(20261230), []
+    of_them = "".join(map(chr, range(32, 127))) * 3 + "\u00e9\u0416\u2592\u2500\u2502\u4e2d\u0301\u0308\u200b\t\n\u2191\U0001F600"
+    colours = [f"#{r.randrange(1 << 24):06x}{r.choice(('', '', 'ff', '80', '01', '00'))}" for _ in range(6)]
+    for i in range(300):
+        w, h = r.randrange(20, 90), r.randrange(10, 50)
+        asked += [f"scene twin-{i}@", f"room {r.choice((0, 300, 3000, 99999, 99999))}", f"picture {w} {h} {r.choice(('BGRA', 'BGRX'))} #{r.randrange(1 << 32):08x}"]
+        for _ in range(r.randrange(1, 5)):
+            asked += [f"font {r.choice((mono, mono, 'JetBrainsMono-Bold', 'digits', 'Inter-Regular'))} {r.choice((300, 700, 832, 832, 1111, 1664))}{' even' if r.random() < 0.1 else ''}", f"ink {r.choice(colours)}"]
+            if r.random() < 0.3:
+                asked.append(f"area {r.randrange(-9, w)} {r.randrange(-9, h)} {r.randrange(0, w + 9)} {r.randrange(0, h + 9)}")
+            text = "".join(r.choice(of_them) for _ in range(r.randrange(1, 14)))
+            x, y, columns, paper = r.randrange(-30, w), r.randrange(-15, h + 5), r.choice((1, 1, 1, 2)), r.choice(colours)
+            if r.random() < 0.6:
+                asked.append(on(x, y, columns, paper, text, word="twin", each=r.choice((1, 2, 5, 6, 7, 99))))
+            else:
+                data = bytearray(text.encode())
+                for _ in range(r.randrange(0, 3)):
+                    data[r.randrange(len(data))] = r.randrange(256)
+                asked.append(on(x, y, columns, paper, bytes(data), r.randrange(-1, 3), r.randrange(0, len(data) + 2)))
+            asked += ["stats", "mixed"]
+    out["cells.on.random"] = ("drawing", asked, False, {})
+    # One run mixes the table and the next reads it, each in a region that ends with the run. The letters' pictures are there before, for the machines that
+    # count C's memory as the region's (wolf-lang#1576); `cells.on.steady`, on the release build, makes them inside.
+    out["cells.on.short"] = ("drawing", ["scene short@", "picture 60 50 BGRX #336699", "font plain 832", "ink #ffffff", "cells 0 0 AVo cA", "mixed",
+                              on(1, 1, 1, "#102030", "AVo cA", word="short"), "mixed", on(1, 1, 1, "#405060", "AVo cA", word="short"), on(20, 30, 1, "#405060", "c"), "mixed"], True, {})
+    out["cells.on.steady"] = ("drawing", ["scene on.steady@", "picture 90 40 BGRX #336699", f"font {mono} 832", "ink #ffffff", on(0, 0, 1, "#000000", "Wgy|@,", word="runagain", each=300),
+                               on(0, 20, 1, "#000000", b"A\xcc\x81\xff\xe4\xb8\xad", word="runagain", each=300), on(50, 20, 1, "#101010", "ab", word="runagain", each=300), "mixed",
+                               "ink #eeeeee", on(1, 1, 1, "#203040", "QRSTUV", word="short"), "mixed", "stats"], False, {})
     # On the release build only; tools/steps.py counts.
-    out |= {name: ("counting", [], False, {}) for name in COUNTS}
+    out |= {name: ("counting", [], False, {}) for name in (*COUNTS, *SHARES)}
     fonts["wide"] = make_fonts.wide()
     fonts["narrow"] = make_fonts.narrow(len(fonts["wide"]))
     out |= {name: ("holding", [], False, {}) for name in HELD}
@@ -663,9 +731,9 @@ def main():
             continue
         if program == "counting":
             if "native" in engines:
-                what, one, most = COUNTS[name][0], COUNTS[name][1], COUNTS[name][2][sys.platform]
+                what, one = (COUNTS.get(name) or SHARES[name])[:2]
                 try:
-                    each = steps.steps(["./main.bin", str(ROOT / "fonts/jetbrains-mono/JetBrainsMono-Regular.ttf"), what], WORK / program) / 320
+                    each, old = (steps.steps(["./main.bin", str(ROOT / "fonts/jetbrains-mono/JetBrainsMono-Regular.ttf"), x], WORK / program) / 320 for x in (what, f"{what}.old" if name in SHARES else what))
                 except steps.NotCounted as e:
                     skipped.append(f"{name} native: {e}")
                     continue
@@ -674,6 +742,14 @@ def main():
                     failures.append(f"{name} native: {e}")
                     continue
                 ran += 1
+                if name in SHARES:
+                    said = f"{one} take {each:.0f} instructions a cell, {100 * each / old:.1f} in 100 of {old:.0f} without the table"
+                    if 100 * each > SHARE * old:
+                        failures.append(f"{name} native: {said}, more than {SHARE}")
+                    else:
+                        print(f"PASS {name} native {said}, at most {SHARE}, counted by {steps.COUNTER}")
+                    continue
+                most = COUNTS[name][2][sys.platform]
                 if each > most:
                     failures.append(f"{name} native: {one} takes {each:.0f} instructions, more than {most}")
                 else:

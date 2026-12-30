@@ -47,6 +47,71 @@ fn put_signs(mut dst: pigment.Bitmap, a: pigment.Area, mut k: glyph.Book, face: 
     }
 }
 
+// The same letters with their paper, in runs of `long` cells, by `draw_cells_on` or as a caller does it without that call: a fill for the run and
+// `draw_cell` for each cell. `pairs` pairs of colours take turns, or each run has new ones if that is 0.
+fn put_runs(
+    mut dst: pigment.Bitmap,
+    a: pigment.Area,
+    mut k: glyph.Book,
+    face: int,
+    line: str,
+    kept: List[byte],
+    long: int,
+    pairs: int,
+    turn: int,
+    old: bool,
+) {
+    let size = glyph.cells(k, face)
+    var run: int = 0
+    for row in 0..4 {
+        var i: int = 0
+        while i < 80 {
+            let z = if i + long > 80 then 80 else i + long
+            let c = if pairs > 0 then run % pairs else turn * 320 + run
+            let ink = pigment.rgb(205 + c % 50, 214, 244)
+            let paper = pigment.rgb(30, 30 + c / 50 % 200, 46 + c / 10000 % 200)
+            if old {
+                pigment.fill(
+                    mut dst,
+                    a,
+                    pigment.rect(i * size.wide, row * size.high, (z - i) * size.wide, size.high),
+                    paper,
+                )
+                for n in i..z {
+                    glyph.draw_cell(
+                        mut dst,
+                        a,
+                        n * size.wide,
+                        row * size.high,
+                        mut k,
+                        face,
+                        line[n..n + 1],
+                        1,
+                        ink,
+                    )
+                }
+            } else {
+                glyph.draw_cells_on(
+                    mut dst,
+                    a,
+                    i * size.wide,
+                    row * size.high,
+                    mut k,
+                    face,
+                    kept,
+                    i,
+                    z,
+                    1,
+                    ink,
+                    paper,
+                )
+            }
+            run += 1
+            i = z
+        }
+    }
+}
+
 fn put_lines(mut dst: pigment.Bitmap, a: pigment.Area, mut k: glyph.Book, face: int, line: str) {
     let ink = pigment.rgb(205, 214, 244)
     for row in 0..4 {
@@ -77,8 +142,24 @@ fn put(
     face: int,
     line: str,
     kept: List[byte],
+    turn: int,
 ) {
-    if what == "bytes" {
+    let old = what.ends_with(".old")
+    if what.starts_with("len.") {
+        // For finding where the table begins to pay: runs of any length, each in new colours.
+        let long = what[4..what.len - (if old then 4 else 0)].to_int() else 80
+        put_runs(mut dst, a, mut k, face, line, kept, long, 0, turn, old)
+    } else if what.starts_with("run") {
+        put_runs(mut dst, a, mut k, face, line, kept, 80, 1, turn, old)
+    } else if what.starts_with("six") {
+        put_runs(mut dst, a, mut k, face, line, kept, 6, 0, turn, old)
+    } else if what.starts_with("fives") {
+        put_runs(mut dst, a, mut k, face, line, kept, 5, 2, turn, old)
+    } else if what.starts_with("turns") {
+        put_runs(mut dst, a, mut k, face, line, kept, 6, 2, turn, old)
+    } else if what.starts_with("lone") {
+        put_runs(mut dst, a, mut k, face, line, kept, 1, 0, turn, old)
+    } else if what == "bytes" {
         put_bytes(mut dst, a, mut k, face, kept)
     } else if what == "shades" {
         put_signs(mut dst, a, mut k, face, "▒▓")
@@ -100,10 +181,16 @@ fn main() -> int {
     let none = pigment.clipped(pigment.area(dst), pigment.rect(0, 0, 0, 0))
     let line = "The quick brown fox jumps over the lazy dog, twice; Report draft 7 (copy) of 2026-12-27.tar.gz && "
     let kept = line.bytes()
-    put(args[1], mut dst, none, mut k, face, line, kept)
+    // The runs are counted with their pixels, which is what their table saves.
+    let runs = ["len.", "run", "six", "fives", "turns", "lone"]
+    var on = none
+    for r in runs {
+        if args[1].starts_with(r) { on = pigment.area(dst) }
+    }
+    put(args[1], mut dst, on, mut k, face, line, kept, 0)
     let turns = args[2].to_int() else 1
     mark("from")
-    for i in 0..turns { put(args[1], mut dst, none, mut k, face, line, kept) }
+    for i in 0..turns { put(args[1], mut dst, on, mut k, face, line, kept, i + 1) }
     mark("to")
     print("letters {turns * 320}")
     pigment.end_bitmap(take dst)

@@ -1,0 +1,22 @@
+//! Cells of a terminal with their paper.
+
+use pigment
+
+/// Draw a run of cells: for each cluster of the bytes `from` to `to` one of `columns` columns, the first with its corner at x, y and each next one to
+/// its right. In each the paper replaces all that was there, and `draw_cell` draws the cluster on it. The bytes are taken as `draw_bytes` takes them.
+pub fn draw_cells_on(
+    mut dst: pigment.Bitmap,
+    a: pigment.Area,
+    x: int,
+    y: int,
+    mut k: Book,
+    face: int,
+    text: List[byte],
+    from: int,
+    to: int,
+    columns: int,
+    ink: pigment.Color,
+    paper: pigment.Color,
+) {
+    assert(columns == 1 || columns == 2)
+}

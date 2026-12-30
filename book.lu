@@ -3,6 +3,7 @@
 
 use glyph.limits
 use glyph.sfnt
+use pigment
 use std.fs
 
 /// Why a font cannot be used.
@@ -88,6 +89,9 @@ pub struct Book {
     quick: List[Quick],
     faces: List[Face],
     shelf: Shelf,
+    // For `draw_cells_on`: what the ink of the last long run gives on its paper, once there was one; and how often that was mixed.
+    table: List[pigment.Mixes],
+    mixed: int,
 }
 
 /// A book with no fonts. It keeps 2 MiB of pictures of glyphs; `set_room` changes that.
@@ -97,6 +101,8 @@ pub fn book() -> Book {
         quick: List[Quick](),
         faces: List[Face](),
         shelf: shelf(limits.ROOM),
+        table: List[pigment.Mixes](),
+        mixed: 0,
     }
 }
 
