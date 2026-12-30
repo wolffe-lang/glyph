@@ -656,7 +656,21 @@ name = "take a picture that reaches out on the left for one inside its cell"
 file = "cells.lu"
 within = "pub fn draw_cells_on("
 edits = [["at_x >= left &&", "at_x + w > left &&"]]
-red = ["cells.on"]
+red = ["cells.on.reach"]
+
+[[plant]]
+name = "take a picture that reaches out above for one inside its cell"
+file = "cells.lu"
+within = "pub fn draw_cells_on("
+edits = [["at_y >= y &&", "at_y + h > y &&"]]
+red = ["cells.on.reach"]
+
+[[plant]]
+name = "take a picture that reaches out below for one inside its cell"
+file = "cells.lu"
+within = "pub fn draw_cells_on("
+edits = [["at_y + h <= y + size.high", "at_y < y + size.high"]]
+red = ["cells.on.reach"]
 
 [[plant]]
 name = "cut every picture of a run, although it lies inside its cell"
