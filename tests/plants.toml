@@ -405,7 +405,7 @@ name = "look for the picture of a noted cell all over again"
 file = "draw.lu"
 within = "pub fn draw_cell("
 edits = [["if known >= 0 && known < k", "if known >= 1 << 40 && known < k"]]
-red = ["count.cell"]
+red = ["count.cell", "count.shade", "count.box"]
 
 [[plant]]
 name = "draw a noted cell a pixel too far right"
@@ -425,14 +425,14 @@ red = ["cells.again"]
 name = "take a noted cell of one face for another's"
 file = "shelf.lu"
 within = "fn cell_at("
-edits = [["ASCII * face", "ASCII * (face - face)"]]
+edits = [["(ASCII + 0xa0) * face", "(ASCII + 0xa0) * (face - face)"]]
 red = ["cache.same", "cells.again", "draw.forged", "draw.random", "picture.cells.styles"]
 
 [[plant]]
 name = "take a noted cell of one column for one of two"
 file = "draw.lu"
 within = "pub fn draw_cell("
-edits = [["cluster.len == 1 && columns == 1 then", "cluster.len == 1 then"]]
+edits = [["columns == 1 && (cluster.len == 1 || block)", "cluster.len == 1 || block"]]
 red = ["cells.again"]
 
 # The woven fonts of tools/fuzz must find these by themselves: none of them needs a font that was forged for it.
@@ -579,3 +579,31 @@ file = "draw.lu"
 within = "pub fn draw_bytes("
 edits = [["region work {", "if true {"]]
 red = ["draw.bytes.steady"]
+
+[[plant]]
+name = "put a remembered line or block on the baseline"
+file = "draw.lu"
+within = "pub fn draw_cell("
+edits = [["if block then y else y + size.base", "y + size.base"]]
+red = ["cells.signs"]
+
+[[plant]]
+name = "remember a line or block where a letter is remembered"
+file = "shelf.lu"
+within = "fn cell_at("
+edits = [["ASCII + ch - 0x2500", "ch - 0x2500"]]
+red = ["cells.signs"]
+
+[[plant]]
+name = "forget the picture of a shade"
+file = "draw.lu"
+within = "pub fn draw_cell("
+edits = [["if known >= 0 { note_block(mut k, known, face, shade, whole) }", ""]]
+red = ["count.shade"]
+
+[[plant]]
+name = "forget the picture of a line or block"
+file = "draw.lu"
+within = "pub fn draw_cell("
+edits = [["if known >= 0 { note_block(mut k, known, face, g, whole) }", ""]]
+red = ["count.box"]
