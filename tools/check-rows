@@ -385,8 +385,8 @@ def rows():
     fonts["heaped"] = make_fonts.heaped()
     found = {f"heaped-{n}": make_fonts.woven(random.Random(f"plants-woven-{n}")) for n in ("0-29", "1-22")}
     fonts |= found
-    heaped = ["AVAV", "VAVA", "ocovco", "A.V", "\u0391\u03a9\u03a9", "\u0410\u0412\u0410\u0430\u0441", "o\u4e2dc\u4e2d", "\u4e2e\u4e2do", "A\u0412V\u0410"]
-    out["line.heaped"] = ("lines", [x for n in ("heaped", *found) for x in (f"font {n} 832", *ask(three, heaped), f"font {n} 64000", "kerned AVocv\u0391\u03a9\u0410\u0412\u0430\u0441\u4e2d\u4e2e")], False, {})
+    heaped = ["AVAV", "VAVA", "acavca", "A.V", "\u0391\u03a9\u03a9", "\u0410\u0412\u0410\u0430\u0441", "a\u4e2dc\u4e2d", "\u4e2e\u4e2da", "A\u0412V\u0410"]
+    out["line.heaped"] = ("lines", [x for n in ("heaped", *found) for x in (f"font {n} 832", *ask(three, heaped), f"font {n} 64000", "kerned AVacv\u0391\u03a9\u0410\u0412\u0430\u0441\u4e2d\u4e2e")], False, {})
     # All of it at once is more than the checked machine does in one run.
     out["line.heaped.small"] = ("lines", ["font heaped 832", *ask(["text"], heaped)], True, {})
     out["even.accents"] = ("lines", [x for e in (" even", "") for x in (f"font counted 832{e}", *ask(("text", "shape", "width"), ["1", "A1", "A12 1A", "1A\u0301 2\u0301"]))], True, {})

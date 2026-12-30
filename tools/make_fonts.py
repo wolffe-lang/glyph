@@ -344,7 +344,7 @@ def counted():
 
 def heaped():
     """Kerning at its limits: three lookups that each move a pair as far as a number of 16 bits goes, in Latin, Greek and Cyrillic letters. In the
-    fourth lookup the o is of class 65,535, for which there is no row: the pair is as far apart as without it, and the rule after it is not asked."""
+    fourth lookup the a is of class 65,535, for which there is no row: the pair is as far apart as without it, and the rule after it is not asked."""
     far = lookup(2, 0, pairs1({1: {4: -32768}, 4: {1: 32767}, 17: {17: -32768}}))
     last = lookup(2, 0, pairs2([1, 2, 3, 4], {2: 65535, 3: 1}, {2: 1, 3: 65535, 4: 1}, [[0, -10], [0, 40]]), pairs1({2: {3: -100, 4: -100}, 3: {2: -7}}))
     more = {0x391: 1, 0x3B1: 2, 0x3A9: 17, 0x410: 1, 0x412: 4, 0x430: 2, 0x441: 3, 0x4E2D: 3, 0x4E2E: 2}
