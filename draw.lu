@@ -281,8 +281,27 @@ fn laid(f: sfnt.Font, q: Quick, even: int, s: str, mut to: Shelf) -> bool {
     true
 }
 
-// A line that begins `start` quarters of a pixel right of x. In a cell, `cell` pixels wide, a first glyph that is missing is all there is.
-fn put_line(
+// Find the places of a line's glyphs, and keep them for `put_places`.
+fn lay(mut k: Book, face: int, s: str) {
+    let c = copy k.faces[face]
+    (mut k.shelf.line).clear()
+    (mut k.shelf.line_x).clear()
+    (mut k.shelf.line_y).clear()
+    if laid(k.fonts[c.font], k.quick[c.font], c.even, s, mut k.shelf) then return
+    (mut k.shelf.line).clear()
+    (mut k.shelf.line_x).clear()
+    (mut k.shelf.line_y).clear()
+    region work {
+        for p in placed(k, face, s) {
+            (mut k.shelf.line).push(p.glyph)
+            (mut k.shelf.line_x).push(p.x)
+            (mut k.shelf.line_y).push(p.y)
+        }
+    }
+}
+
+// Draw the line that was laid last. It begins `start` quarters of a pixel right of x. In a cell, `cell` pixels wide, a first glyph that is missing is all there is.
+fn put_places(
     mut dst: pigment.Bitmap,
     a: pigment.Area,
     x: int,
@@ -291,29 +310,11 @@ fn put_line(
     cell: int,
     mut k: Book,
     face: int,
-    s: str,
     ink: pigment.Color,
     mut t: Touched,
 ) {
     let light = if is_light(ink) then 1 else 0
     let c = copy k.faces[face]
-    // Pictures are made outside of the scratch memory. They are C's and no region owns them, but the checked machine of wolf 0.2.48 counts them
-    // as the open region's (wolf-lang#1576).
-    (mut k.shelf.line).clear()
-    (mut k.shelf.line_x).clear()
-    (mut k.shelf.line_y).clear()
-    if !laid(k.fonts[c.font], k.quick[c.font], c.even, s, mut k.shelf) {
-        (mut k.shelf.line).clear()
-        (mut k.shelf.line_x).clear()
-        (mut k.shelf.line_y).clear()
-        region work {
-            for p in placed(k, face, s) {
-                (mut k.shelf.line).push(p.glyph)
-                (mut k.shelf.line_x).push(p.x)
-                (mut k.shelf.line_y).push(p.y)
-            }
-        }
-    }
     let scale = scale_of(k.fonts[c.font], c.size)
     for i in 0..k.shelf.line.len {
         let g = k.shelf.line[i]
@@ -361,7 +362,8 @@ pub fn draw(
     ink: pigment.Color,
 ) -> pigment.Rect {
     var t = Touched { left: 0, top: 0, right: 0, bottom: 0 }
-    put_line(mut dst, a, x, base, 0, 0, mut k, face, s, ink, mut t)
+    lay(mut k, face, s)
+    put_places(mut dst, a, x, base, 0, 0, mut k, face, ink, mut t)
     seen(t)
 }
 
@@ -379,7 +381,60 @@ pub fn draw_bytes(
     to: int,
     ink: pigment.Color,
 ) -> pigment.Rect {
-    pigment.rect(0, 0, 0, 0)
+    // Letters are drawn after the region, for the pictures made of them. They are C's and no region owns them, but the checked machine of wolf
+    // 0.2.48 counts them as the open region's (wolf-lang#1576).
+    region work { lay(mut k, face, text_of(text, from, to)) }
+    var t = Touched { left: 0, top: 0, right: 0, bottom: 0 }
+    put_places(mut dst, a, x, base, 0, 0, mut k, face, ink, mut t)
+    seen(t)
+}
+
+// The text in a part of some bytes.
+fn text_of(all: List[byte], from: int, to: int) -> str {
+    let a = if from < 0 then 0 else from
+    let z = if to > all.len then all.len else to
+    var part = List[byte]()
+    for i in a..z { (mut part).push(all[i]) }
+    str_from_utf8(part) else |_| mended(part)
+}
+
+// The same with U+FFFD for all that is not UTF-8: one for each longest piece that could begin a character, and for each other byte (Unicode
+// 16.0, section 3.9).
+fn mended(part: List[byte]) -> str {
+    var out = List[byte]()
+    var i: int = 0
+    while i < part.len {
+        let n = character_at(part, i)
+        if n > 0 {
+            for k in i..i + n { (mut out).push(part[k]) }
+            i += n
+        } else {
+            (mut out).push(0xef as byte)
+            (mut out).push(0xbf as byte)
+            (mut out).push(0xbd as byte)
+            i -= n
+        }
+    }
+    str_from_utf8(out) else |_| ""
+}
+
+// How many bytes the character at a place has; or, below 0, how many bytes there only begin one, at least 1. The second byte has narrower
+// bounds after some first ones: Unicode 16.0, table 3-7.
+fn character_at(part: List[byte], i: int) -> int {
+    let c = part[i] as int
+    if c < 0x80 then return 1
+    if c < 0xc2 || c > 0xf4 then return -1
+    let n: int = if c < 0xe0 then 2 else if c < 0xf0 then 3 else 4
+    var low: int = if c == 0xe0 then 0xa0 else if c == 0xf0 then 0x90 else 0x80
+    var high: int = if c == 0xed then 0x9f else if c == 0xf4 then 0x8f else 0xbf
+    for k in 1..n {
+        if i + k >= part.len then return -k
+        let d = part[i + k] as int
+        if d < low || d > high then return -k
+        low = 0x80
+        high = 0xbf
+    }
+    n
 }
 
 /// Draw one cluster into a terminal's cell of one or two columns with its corner at x, y, over what is there, cut to the cell. Lines and blocks
@@ -461,7 +516,8 @@ pub fn draw_cell(
     } else {
         let units = units_of(k.fonts[c.font], k.quick[c.font], c.even, cluster)
         let start = sfnt.half(256 * wide - at(scale_of(k.fonts[c.font], c.size), units), 128)
-        put_line(mut dst, within, x, y + size.base, start, wide, mut k, face, cluster, ink, mut t)
+        lay(mut k, face, cluster)
+        put_places(mut dst, within, x, y + size.base, start, wide, mut k, face, ink, mut t)
         return
     }
     put_cell_box(mut dst, within, x, y + size.base, wide, k.fonts[c.font], c.size, ink, mut t)
