@@ -51,12 +51,13 @@ jobs:
       - name: speed
         run: python3 -I tools/bench --check
 
-  # Each planted fault is a build and a run of all rows, so they are shared out over two jobs.
+  # Each planted fault is a build and a run of all rows, so they are shared out over eight jobs: in four, the longest took 24 of its 30
+  # minutes with 97 faults.
   plants:
     strategy:
       fail-fast: false
       matrix:
-        part: ["1/4", "2/4", "3/4", "4/4"]
+        part: ["1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8", "8/8"]
     name: plants (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -75,7 +76,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ["1/4", "2/4", "3/4", "4/4"]
+        part: ["1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8", "8/8"]
     name: plants (macos-15, ${{ matrix.part }})
     runs-on: macos-15
     timeout-minutes: 30
