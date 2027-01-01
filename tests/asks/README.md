@@ -27,3 +27,16 @@
 | `shape T` | each glyph and its place, in units |
 | `steady T` | how much memory calls leave with their caller: none, or little more than what they answer |
 | `kerned T` | which pairs of these characters are closer or further apart than their widths say |
+
+These are about exact widths. SIZE is in 1/64 pixel, BEFORE a character's number, and HEX the bytes of the text, or `-` for none.
+
+| Question | Asks |
+|---|---|
+| `exact SIZE BEFORE FROM TO HEX` | `width_of` |
+| `reach SIZE BEFORE FROM TO ROOM MOST HEX` | `reach`: to, wide, more |
+| `long SIZE COUNT HEX` | the bytes COUNT times over: their width, and how far they reach in that room and in one of 1/65536 pixel less |
+| `past SIZE COUNT ROOM HEX` | one letter COUNT times over, more of them than an `int` holds the width of: what `width_of` and `reach` answer |
+| `walk SIZE ROOM MOST HEX COUNT HEX` | the first bytes once and the second COUNT times: what `reach` answers, called again from where it stopped until the end |
+| `rounding EM FIRST LAST UNITS` | how many of these units, at each size from FIRST to LAST, are rounded otherwise than the rule says; where the two are the same, how many of all units between the two that are given |
+| `agrees T` | what `measure` and `width_of` say of the same text |
+| `still SIZE COUNT HEX` | how much memory COUNT calls of both leave with their caller, and the sum of their answers |

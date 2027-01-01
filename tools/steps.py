@@ -56,10 +56,10 @@ def retired(args, cwd):
     return min(counted(x.stderr) for x in got)
 
 
-def steps(args, cwd):
-    """Instructions for one turn of the work; the last argument of the program is the number of turns."""
+def steps(args, cwd, turns=3000):
+    """Instructions for one turn of the work; the last argument of the program is the number of turns. macOS takes the mean of `turns`."""
     if sys.platform == "darwin":
-        each = (retired([*args, "3001"], cwd) - retired([*args, "1"], cwd)) // 3000
+        each = (retired([*args, str(turns + 1)], cwd) - retired([*args, "1"], cwd)) // turns
     else:
         each = stepped([*args, "1"], cwd)
     if each <= 0:

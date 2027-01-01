@@ -188,3 +188,98 @@ class Face:
                 break
             a, z, i, j = grown
         return a + sign + z
+
+
+def moves(font, size, text, before=0):
+    """What each character moves the pen by, in 1/65536 pixel: its kerning rounded, and then its advance rounded."""
+    size = max(64, min(131072, size))
+
+    def one(units):
+        return half(units * size * 1024, font.em)
+
+    def glyph(c):
+        return 0 if c in SHOWN else font.glyph(c)
+    seen, out = [None] * len(font.kern), []
+    if 0 < before <= 0x10FFFF and before not in SILENT and font.marks.get(g := glyph(before)) != 3:
+        seen = [None if font.unseen(flags, which, g) else g for flags, which, _ in font.kern]
+    for c in map(ord, text):
+        if c in SILENT:
+            out.append(0)
+            continue
+        g, kerning = glyph(c), 0
+        for k, (flags, which, rules) in enumerate(font.kern):
+            if not font.unseen(flags, which, g):
+                if seen[k] is not None:
+                    kerning += next((v for r in rules if (v := r(seen[k], g)) is not None), 0)
+                seen[k] = g
+        out.append(one(kerning) + (0 if font.marks.get(g) == 3 else one(font.advance[g])))
+    return out
+
+
+def pieces(data):
+    """[(character, how many bytes it has)], with U+FFFD for each longest piece that only begins one, and for each other byte."""
+    out, at = [], 0
+    while at < len(data):
+        part = data[at:at + 4]
+        try:
+            ch = part.decode()[0]
+            n = len(ch.encode())
+        except UnicodeDecodeError as e:
+            ch = part[:e.start].decode()[0] if e.start else "\ufffd"
+            n = len(ch.encode()) if e.start else e.end
+        out.append((ch, n))
+        at += n
+    return out
+
+
+def part_of(data, a, z):
+    """A part of some bytes: its first byte, and its characters with their lengths. What lies outside of the list is left out."""
+    a = min(max(a, 0), len(data))
+    return a, pieces(data[a:max(a, min(z, len(data)))])
+
+
+def width_of(font, size, data, a, z, before):
+    return sum(moves(font, size, "".join(c for c, _ in part_of(data, a, z)[1]), before))
+
+
+def reach(font, size, data, a, z, before, room, most):
+    """(to, wide, more)"""
+    a, got = part_of(data, a, z)
+    text = "".join(c for c, _ in got)
+    each, most = moves(font, size, text, before), max(most, 1)
+
+    def taken(counts, one_at_least):
+        i = to = wide = 0
+        for n in counts:
+            long, w = sum(x for _, x in got[i:i + n]), sum(each[i:i + n])
+            if i > 0 or not one_at_least:
+                if to + long > most:
+                    return to, wide, True
+                if wide + w > room:
+                    return to, wide, False
+            i, to, wide = i + n, to + long, wide + w
+        return to, wide, False
+    to, wide, more = taken([len(c) for c in clusters(text)], False)
+    if more and to == 0:
+        to, wide, more = taken([1] * len(text), True)
+    return a + to, wide, more
+
+
+def cuts(font, data):
+    """[(place, the last character before it that is no mark and takes room, or 0, whether the parts must add up there)] for each cluster of some bytes."""
+    got = pieces(data)
+    out, at, i, last = [], 0, 0, 0
+
+    def mark(c):
+        return ord(c) not in SILENT and ord(c) not in SHOWN and font.marks.get(font.glyph(ord(c))) == 3
+    for cluster in clusters("".join(c for c, _ in got)):
+        # The nearest on both sides that have a glyph.
+        behind = next((c for c, _ in reversed(got[:i]) if ord(c) not in SILENT), "A")
+        ahead = next((c for c, _ in got[i:] if ord(c) not in SILENT), "A")
+        out.append((at, last, not mark(behind) and not mark(ahead)))
+        for c, n in got[i:i + len(cluster)]:
+            at += n
+            if ord(c) not in SILENT and not mark(c):
+                last = ord(c)
+        i += len(cluster)
+    return out + [(at, last, True)]
