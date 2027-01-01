@@ -209,6 +209,7 @@ pub struct Measures {
 /// The measures of a font in the book.
 pub fn measures(k: Book, font: int) -> Measures {
     let l = sfnt.lines(k.fonts[font])
+    let zero = glyph_of(k.fonts[font], 48)
     Measures {
         em: k.fonts[font].em,
         up: k.fonts[font].ascent,
@@ -216,7 +217,7 @@ pub fn measures(k: Book, font: int) -> Measures {
         gap: l.gap,
         small: k.fonts[font].small,
         tall: k.fonts[font].tall,
-        zero: 0,
+        zero: if zero > 0 then sfnt.advance(k.fonts[font], zero) else 0,
         under: l.under,
         under_thick: l.under_thick,
         strike: l.strike,
