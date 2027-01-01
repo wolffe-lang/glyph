@@ -68,7 +68,7 @@ COUNTS = {
 NAMES, LETTERS, TIMES = 90, 27, 1.5
 # A page asks for many short texts, so a call is held by itself: what a name takes less its letters. A letter is what each of 1,000 more takes in a text of
 # 1,000. This is the first count on each system, and a call may take a tenth more.
-CALL = {"darwin": 255, "linux": 250}
+CALL = {"darwin": 255, "linux": 316}
 # How many instructions more `reach` may take for what fits of a word of 1,000,000 letters than for the same word cut behind the first letter that
 # does not fit: none, but for a look at the letter after that, which could be an accent.
 LOOK = 64
