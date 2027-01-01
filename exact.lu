@@ -11,66 +11,40 @@ pub struct Reach {
     pub more: bool,
 }
 
-// How dividing by twice an em is done: multiply by `by` and shift.
-struct Halves {
-    by: int,
-    shift: int,
-}
-
-fn halves(em: int) -> Halves {
-    var shift: int = 18
-    while 1 << (shift - 18) / 2 < em { shift += 2 }
-    Halves { by: ((1 << shift) + 2 * em - 1) / (2 * em), shift: shift }
-}
-
-// How units become 1/65536 pixel: `u` of them are `half(u * one / em)`. For up to 65,535 units that is found without a division, as `u * whole`
-// and `(u * rest + em) / (2 em)`, where dividing is multiplying by `by`, which is 2^shift / (2 em) rounded up. With a shift of 18 and twice the bits of
-// `em` the error is below 1 / (2 em), and so never changes the whole part of the answer.
+// How units become 1/65536 pixel: `u` of them are `half(u * one / em)`. Where a unit is less than 32,767 of these, `is_quick`, that is one product: `by` is the
+// nearest whole number to 2^31 `one / em`, so the product is at most half of `u` off, and HALF is 2^30 for the half that goes up and 2^15 more. The two
+// together are above 0 and below 2^16, no more than one part in `2 em`, and so they change nothing for up to 65,535 units either way in an em of up to
+// 16,384. Letters of more than about half as many pixels for each em as it has units go the longer way: 500 pixels in an em of 1,000.
 struct Fine {
     one: int,
     em: int,
-    whole: int,
-    rest: int,
     by: int,
-    shift: int,
+    is_quick: bool,
 }
 
-fn fine(em: int, h: Halves, size: int) -> Fine {
-    let s = if size < 64 then 64 else if size > 131072 then 131072 else size
-    let one = s * 1024
-    let whole = one / em
-    Fine {
-        one: one,
-        em: em,
-        whole: whole,
-        rest: 2 * (one - whole * em),
-        by: h.by,
-        shift: h.shift,
-    }
+const HALF: int = 1073774592
+
+fn fine(em: int, size: int) -> Fine {
+    let s: int = if size < 64 then 64 else if size > 131072 then 131072 else size
+    let one: int = s * 1024
+    Fine { one: one, em: em, by: ((one << 32) + em) / (2 * em), is_quick: one < 32767 * em }
 }
 
-// What up to 65,535 units are, where `up` is `em`, or one less so that a half goes down. The masks change nothing: an em is from 16 to 16,384 and a size up
-// to 131,072. They let the compiler see that no product here can be too large, which saves a check for each in every letter.
-fn sized(n: Fine, u: int, up: int) -> int {
-    let over = (u & 65535) * (n.rest & 32767) + (up & 32767) & 0x7fffffff
-    (u & 65535) * (n.whole & 0xffffff) + (over * (n.by & 0xffffffff) >> (n.shift & 63))
+// What up to 65,535 units either way are, if `n` is quick. The mask changes nothing: it lets the compiler see that no product can be too large, which
+// saves a check in every letter.
+fn sized(n: Fine, u: int) -> int {
+    u * (n.by & 0x3fffffffffff) + HALF >> 31
 }
 
-// An advance, which is from 0 to 65,535 units.
-fn advanced(n: Fine, u: int) -> int {
-    sized(n, u, n.em)
-}
-
-// A sum of kerning, of any size and sign. A half goes up, so below 0 it goes toward 0.
-fn kerned(n: Fine, u: int) -> int {
-    if u < -65535 || u > 65535 then return sfnt.half(u * n.one, n.em)
-    if u < 0 then 0 - sized(n, 0 - u, n.em - 1) else sized(n, u, n.em)
+// What any units are.
+fn exactly(n: Fine, u: int) -> int {
+    if n.is_quick && u >= -65535 && u <= 65535 then sized(n, u) else sfnt.half(u * n.one, n.em)
 }
 
 /// What units are in 1/65536 pixel, as every width rounds them.
 #[allow(w0315)] // only the tests use it
 pub(pkg) fn rounded(em: int, size: int, u: int) -> int {
-    kerned(fine(em, halves(em), size), u)
+    exactly(fine(em, size), u)
 }
 
 // The greatest and the least number there is. A width that would pass one of them on its way stays there.
@@ -78,8 +52,8 @@ const GREATEST: int = 9223372036854775807
 
 const LEAST: int = -9223372036854775807 - 1
 
-// As long as a width is not further from 0 than FAR, a STRETCH of letters can be added up without looking: each moves the pen by less than
-// 2^39 + 2^38, for its advance and for a kerning that stands in the table of pairs. Beyond it each letter goes the longer way.
+// As long as a width is not further from 0 than FAR, a STRETCH of letters can be added up without looking: where `sized` does, each moves the pen by less than
+// 2^32, for its advance and for a kerning that stands in the table of pairs. Beyond it each letter goes the longer way.
 const FAR: int = 4611686018427387904
 
 const STRETCH: int = 4194304
@@ -191,16 +165,21 @@ fn step(
             if seen >= 0 { units += kern(f, q, l, seen, g) }
         }
     }
-    if units != 0 { go_on(mut w, kerned(n, units)) }
-    if plain || !is_mark(f, q, g) { go_on(mut w, advanced(n, advance_of(f, q, g))) }
+    if units != 0 { go_on(mut w, exactly(n, units)) }
+    if plain || !is_mark(f, q, g) { go_on(mut w, exactly(n, advance_of(f, q, g))) }
     w.odd = !plain
     w.last = g
     w.known = if cp < 128 then cp else 128
 }
 
 // Whether the next letter may go the short way: everything up to here is known from the table of pairs.
-fn is_easy(q: Quick, w: Walk) -> bool {
-    q.apart.len > 0 && !w.odd && (w.known < 128 || w.last < 0) && w.wide < FAR && w.wide > -FAR
+fn is_easy(q: Quick, n: Fine, w: Walk) -> bool {
+    n.is_quick &&
+        q.apart.len > 0 &&
+        !w.odd &&
+        (w.known < 128 || w.last < 0) &&
+        w.wide < FAR &&
+        w.wide > -FAR
 }
 
 // Where a stretch from `at` ends that may go to `end`.
@@ -235,7 +214,7 @@ pub fn width_of(
     measured(
         k.fonts[font],
         k.quick[font],
-        fine(k.fonts[font].em, k.halves[font], size),
+        fine(k.fonts[font].em, size),
         text,
         a,
         held(to, a, text.len),
@@ -255,13 +234,13 @@ fn measured(
     var w = walk(f, q, before)
     var at = from
     while at < end {
-        if is_easy(q, w) {
+        if is_easy(q, n, w) {
             var wide: int = w.wide
             var known = w.known
             // A first letter is kerned with nothing; behind it `known` is always one of the table.
             if known > 127 && text[at] as int < 128 {
                 known = text[at] as int
-                wide += advanced(n, q.advance[known] as int)
+                wide += sized(n, q.advance[known] as int)
                 at += 1
             }
             let stop = stretch(at, end)
@@ -269,8 +248,8 @@ fn measured(
                 let c = text[at] as int
                 if c > 127 { break }
                 let units = q.apart[(known & 127) << 7 | c] as int
-                if units != 0 { wide += kerned(n, units) }
-                wide += advanced(n, q.advance[c] as int)
+                if units != 0 { wide += sized(n, units) }
+                wide += sized(n, q.advance[c] as int)
                 known = c
                 at += 1
             }
@@ -302,7 +281,7 @@ pub fn reach(
     let a = held(from, 0, text.len)
     let z = held(to, a, text.len)
     let stop = if most >= z - a then z else if most < 1 then a + 1 else a + most
-    let n = fine(k.fonts[font].em, k.halves[font], size)
+    let n = fine(k.fonts[font].em, size)
     let r = fitted(k.fonts[font], k.quick[font], n, text, a, z, before, room, stop, false)
     if r.more && r.to == a {
         fitted(k.fonts[font], k.quick[font], n, text, a, z, before, room, stop, true)
@@ -355,7 +334,7 @@ fn along(
         to = at
         kept = wide
         known = text[at] as int
-        wide += advanced(n, q.advance[known] as int)
+        wide += sized(n, q.advance[known] as int)
         at += 1
     }
     while at < stop {
@@ -365,8 +344,8 @@ fn along(
         to = at
         kept = wide
         let units = q.apart[(known & 127) << 7 | c] as int
-        if units != 0 { wide += kerned(n, units) }
-        wide += advanced(n, q.advance[c] as int)
+        if units != 0 { wide += sized(n, units) }
+        wide += sized(n, q.advance[c] as int)
         known = c
         at += 1
     }
@@ -396,7 +375,7 @@ fn fitted(
     // kept up.
     var calm = !each && room >= 0
     while true {
-        if calm && is_easy(q, w) {
+        if calm && is_easy(q, n, w) {
             let way = along(q, n, text, at, stretch(at, stop), room, w, to, kept)
             to = way.to
             kept = way.kept
