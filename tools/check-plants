@@ -8,7 +8,7 @@ the rows a plant names must fail, no fewer and no more, so that a row is known t
 copy, which must be green, so that a gate that is red for another reason cannot pass for a caught fault. With --part 1/2, 2/2 the faults
 are shared out over two runs, and over more in the same way.
 
-A row that this machine cannot run catches nothing here (tools/check-rows names it after SKIP). A fault that no other row would catch is then
+A row that this machine cannot run catches nothing here (tools/check-rows names it after SKIP), also when the fault makes it fail. A fault that no other row would catch is then
 skipped too, by name, and is no pass; the last line says how many there are.
 """
 import argparse
@@ -55,7 +55,7 @@ def gate(kind):
 
 def judged(named, rows, blind, lines):
     """The rows that failed, and the rows that should have: `named` is what a plant names, `blind` what this machine cannot run."""
-    red = sorted({m[1] for x in lines if (m := re.match(r"FAIL (\S+) native: ", x))})
+    red = sorted({m[1] for x in lines if (m := re.match(r"FAIL (\S+) native: ", x))} - blind)
     want = sorted({x for w in named for x in rows if x == w or w[-1] == "*" and x.startswith(w[:-1])} - blind)
     return red, want
 
