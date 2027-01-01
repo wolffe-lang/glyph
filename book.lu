@@ -206,7 +206,7 @@ pub struct Measures {
     pub strike_thick: int,
 }
 
-/// The measures of a font in the book.
+/// The measures of a font in the book. It reads the file at each call; a caller keeps the answer.
 pub fn measures(k: Book, font: int) -> Measures {
     let l = sfnt.lines(k.fonts[font])
     let zero = glyph_of(k.fonts[font], 48)
