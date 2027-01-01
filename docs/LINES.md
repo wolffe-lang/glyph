@@ -49,6 +49,7 @@ character that has no glyph, is none. A mark counts as none too: a caller gives 
 
 **Parts add up.** For a text cut at any cluster, the width of the whole is that of the first part and that of the second together, if the second is given the last character before the cut that is no mark and has a glyph.
 This holds as long as no mark stands directly before or behind the cut; there a lookup that sees marks may have seen one.
+The characters without a glyph are those in the first row of the table under "Characters". A mark is what the font calls one. A character that is shown as the missing glyph has a glyph.
 
 **A part of a list** is the text that `draw_bytes` would draw: what lies outside of the list is left out, and broken bytes are U+FFFD. `from` below 0 counts as 0, one past the end as the end, and `to` before `from` as
 `from`; where nothing is taken, `reach` answers that place.
@@ -61,8 +62,8 @@ If `more` would be true before anything was taken, which takes one cluster longe
 An `int` holds the width of 16,777,472 of the widest letters there can be, at the largest size. A width that passes the greatest `int` on its way is that, and one that passes the least is the least; there parts do not add up. To `reach` the first is
 wider than any room, and the second fits into every one.
 
-Clusters are found as if the text began at `from`, in the text as it is drawn: a broken piece is one U+FFFD and an ordinary character, so on broken bytes the places of clusters differ from those that `unicode.gb_next_bytes` finds, which takes
-each broken byte for a cluster.
+Clusters are those of the text as it is drawn, found from `from` on as if the text began there. A broken piece is one U+FFFD and an ordinary character. So on broken bytes the places of clusters differ from those that `unicode.gb_next_bytes` finds, which takes
+each broken byte for a cluster: E4 B8 41 is two clusters, which end at 2 and 3.
 
 ## Breaking
 
