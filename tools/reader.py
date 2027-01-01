@@ -66,10 +66,12 @@ class Font:
         count = struct.unpack_from(">H", data, 4)[0]
         if 12 + 16 * count > n:
             raise Fault("bad_table", "directory", n)
-        found = {}
+        found, post = {}, None
         for i in range(count):
             tag, _, at, size = struct.unpack_from(">4sIII", data, 12 + 16 * i)
             name = tag.decode("latin1")
+            if name == "post" and post is None:
+                post = (at, size)
             if name not in KNOWN:
                 continue
             if name in found:
@@ -100,6 +102,7 @@ class Font:
         hhea = t["hhea"]
         self.ascent, self.descent = hhea.i16(4), hhea.i16(6)
         full = hhea.u16(34)
+        self.gap = hhea.i16(8)
         if not 1 <= full <= self.glyphs:
             raise Fault("bad_value", "hhea", 34)
         hmtx = t["hmtx"]
@@ -122,7 +125,7 @@ class Font:
         self.dropped = []
         self.marks, self.mark_class, self.mark_sets = {}, {}, []
         self.kern, self.mark = [], []
-        self.small = self.tall = 0
+        self.small = self.tall = self.strike = self.strike_thick = 0
         self.family = ""
         for name, read in (("GDEF", self.read_gdef), ("GPOS", self.read_gpos), ("OS/2", self.read_os2), ("name", self.read_name)):
             if name not in found:
@@ -135,6 +138,7 @@ class Font:
                 read(Table(name, data, at, size))
             except Fault:
                 self.dropped.append(name)
+        self.read_post(post)
 
     # ---- characters
 
@@ -208,6 +212,19 @@ class Font:
     def read_os2(self, t):
         if t.u16(0) >= 2:
             self.small, self.tall = t.i16(86), t.i16(88)
+        # A table of an older version may end before these, and is sound.
+        if t.size >= 30:
+            self.strike_thick, self.strike = t.i16(26), t.i16(28)
+
+    def read_post(self, found):
+        """The first table of this name, which no font needs: where it is not sound the numbers are 0, and nothing is said."""
+        self.under = self.under_thick = 0
+        if found and found[0] + found[1] <= len(self.data) and found[1] >= 12:
+            self.under, self.under_thick = struct.unpack_from(">hh", self.data, found[0] + 8)
+
+    def measures(self):
+        zero = self.glyph(48)
+        return (self.em, self.ascent, self.descent, self.gap, self.small, self.tall, self.advance[zero] if zero else 0, self.under, self.under_thick, self.strike, self.strike_thick)
 
     def read_name(self, t):
         n, store = t.u16(2), t.u16(4)
