@@ -38,6 +38,29 @@ Something **fits** in `w` pixels if `u * S <= w * 64 * E`: nothing is rounded be
   inside a cluster means the cluster's beginning; one outside the text, the nearer end.
 - `byte_at` answers the caret nearest to a place; of two as near, the later.
 
+## Exact widths
+
+`width_of` and `reach` answer in 1/65536 pixel. `u` units at the size `S` are `half(u * S * 1024 / E)` of these. **Each glyph is rounded by itself:** the pen moves by the rounded
+sum of what the kerning lookups say for a glyph, and then by its rounded advance, and a width is the sum of these whole numbers. It may be below 0 where kerning is strong. `S` is held to
+64 to 131072 as everywhere. Digits are never made even here.
+
+**With a character before.** The pen is set up as if that character had been written and its own room taken off: every kerning lookup that sees it has seen it, and the units begin at 0. 0, or a
+character that has no glyph, is none. A mark counts as none too: a caller gives the letter that it stands on.
+
+**Parts add up.** For a text cut at any cluster, the width of the whole is that of the first part and that of the second together, if the second is given the last character before the cut that is no mark and has a glyph.
+This holds as long as no mark stands directly before or behind the cut; there a lookup that sees marks may have seen one.
+
+**A part of a list** is the text that `draw_bytes` would draw: what lies outside of the list is left out, and broken bytes are U+FFFD. `from` below 0 counts as 0, one past the end as the end, and `to` before `from` as
+`from`; where nothing is taken, `reach` answers that place.
+
+**What fits.** The clusters of the part are taken one at a time. Before each: if the part is used up, that is all. If the cluster ends more than `most` bytes after `from`, that is all, and `more` is true. If the width with it is greater
+than `room`, that is all. Otherwise it is taken. `wide` is the width of what was taken, and equals `width_of` for it. `most` below 1 counts as 1.
+
+If `more` would be true before anything was taken, which takes one cluster longer than `most`, its characters are taken one at a time by the same rule instead, and at least one. So a caller that goes on from `to` always gets further.
+
+Clusters are found as if the text began at `from`, in the text as it is drawn: a broken piece is one U+FFFD and an ordinary character, so on broken bytes the places of clusters differ from those that `unicode.gb_next_bytes` finds, which takes
+each broken byte for a cluster.
+
 ## Breaking
 
 - **A line must end** after LF, CR, CR LF, U+2028 and U+2029. After the last of them comes one more line, which may be empty. A text without any is at least one line.
