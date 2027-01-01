@@ -830,3 +830,10 @@ file = "exact.lu"
 within = "fn fitted("
 edits = [["(w.wide > room || w.past > 0)", "w.wide > room"]]
 red = ["width.past"]
+
+[[plant]]
+name = "ask for the width of the first letter before that of the text"
+file = "exact.lu"
+within = "pub fn width_of("
+edits = [["    let a = held(from, 0, text.len)", "    if to - from > 1 && width_of(k, font, size, text, from, from + 1, before) < -1152921504606846976 then return 0\n    let a = held(from, 0, text.len)"]]
+red = ["count.call"]
