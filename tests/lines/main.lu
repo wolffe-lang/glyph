@@ -166,6 +166,125 @@ fn kerned(k: glyph.Book, face: int, asked: str) {
     }
 }
 
+fn number(s: str) -> int {
+    s.to_int() else 0
+}
+
+// Bytes from their digits, two for each, `count` times over. `-` stands for none.
+fn unhexed(s: str, count: int) -> List[byte] {
+    var one = List[byte]()
+    var high: int = -1
+    for c in s.bytes() {
+        if s == "-" { break }
+        let v = if c as int >= 97 then c as int - 87 else c as int - 48
+        if high < 0 {
+            high = v
+        } else {
+            (mut one).push((high * 16 + v) as byte)
+            high = -1
+        }
+    }
+    var out = List[byte]()
+    for i in 0..count {
+        for b in one { (mut out).push(b) }
+    }
+    out
+}
+
+fn told(r: glyph.Reach) -> str {
+    "{r.to} {r.wide} {r.more}"
+}
+
+fn is_exact(word: str) -> bool {
+    word == "exact" || word == "reach" || word == "long" || word == "walk" || word == "still"
+}
+
+// The questions about exact widths: what stands in a list of bytes, and where in it.
+fn exact(k: glyph.Book, font: int, word: str, asked: str) {
+    var w = List[str]()
+    for x in asked.words() { (mut w).push(x) }
+    let size = number(w[0])
+    match word {
+        "exact" => {
+            let text = unhexed(w[4], 1)
+            let wide = glyph.width_of(k, font, size, text, number(w[2]), number(w[3]), number(w[1]))
+            print("exact {asked}: {wide}")
+        },
+        "reach" => {
+            let text = unhexed(w[6], 1)
+            let r = glyph.reach(
+                k,
+                font,
+                size,
+                text,
+                number(w[2]),
+                number(w[3]),
+                number(w[1]),
+                number(w[4]),
+                number(w[5]),
+            )
+            print("reach {asked}: {told(r)}")
+        },
+        "long" => {
+            let text = unhexed(w[2], number(w[1]))
+            let wide = glyph.width_of(k, font, size, text, 0, text.len, 0)
+            let all = glyph.reach(k, font, size, text, 0, text.len, 0, wide, text.len)
+            let less = glyph.reach(k, font, size, text, 0, text.len, 0, wide - 1, text.len)
+            print("long {asked}: {wide} | {told(all)} | {told(less)}")
+        },
+        "walk" => {
+            // From where one call stops the next goes on, until the end or until one gets no further.
+            var text = unhexed(w[3], 1)
+            for b in unhexed(w[5], number(w[4])) { (mut text).push(b) }
+            var out = List[str]()
+            var at: int = 0
+            while at < text.len {
+                let r = glyph.reach(
+                    k,
+                    font,
+                    size,
+                    text,
+                    at,
+                    text.len,
+                    0,
+                    number(w[1]),
+                    number(w[2]),
+                )
+                (mut out).push(told(r))
+                if r.to <= at { break }
+                at = r.to
+            }
+            let all = joined(take out)
+            print("walk {asked}: {all}")
+        },
+        _ => {
+            // `still`: what many calls leave with the caller, and the sum of what they answer.
+            let text = unhexed(w[2], 1)
+            let count = number(w[1])
+            var kept: int = 0
+            var sum: int = 0
+            region watch {
+                for i in 0..count {
+                    let r = glyph.reach(
+                        k,
+                        font,
+                        size,
+                        text,
+                        i % 8,
+                        text.len,
+                        86,
+                        100000 * (i % 64),
+                        text.len,
+                    )
+                    sum += r.to + r.wide + glyph.width_of(k, font, size, text, i % 8, r.to, 86)
+                }
+                kept = region_bytes(watch)
+            }
+            print("still {asked}: {kept} {sum}")
+        },
+    }
+}
+
 // A font from a file, in a book of its own, and what the calls about a font say of it.
 fn opened(name: str) -> str {
     var k = glyph.book()
@@ -193,6 +312,8 @@ fn main() -> int {
     let text = fs_read_text(args[0]) else |_| ""
     var k = glyph.book()
     var face: int = 0
+    var font: int = 0
+    var size: int = 0
     for line in text.lines() {
         if line.len == 0 { continue }
         var cut = line.len
@@ -208,16 +329,27 @@ fn main() -> int {
             var words = List[str]()
             for x in rest.words() { (mut words).push(x) }
             let b = fs_read_bytes("fonts/{words[0]}.ttf") else |_| List[byte]()
-            let font = glyph.read_font(mut k, take b) else |_| {
+            font = glyph.read_font(mut k, take b) else |_| {
                 print("font {rest}: refused")
                 continue
             }
-            face = glyph.face(mut k, font, words[1].to_int() else 0)
+            size = number(words[1])
+            face = glyph.face(mut k, font, size)
             assert(face == glyph.face(mut k, font, words[1].to_int() else 0))
             if words.len > 2 { face = glyph.even_digits(mut k, face) }
             print("font {rest}: {glyph.ascent(k, face)} {glyph.line_height(k, face)}")
         } else if word == "open" {
             print("open {rest}: {opened(rest)}")
+        } else if is_exact(word) {
+            region one { exact(k, font, word, rest) }
+        } else if word == "agrees" {
+            // What `measure` says of a text, and its exact width.
+            region one {
+                let s = plain(rest)
+                let text = s.bytes()
+                let wide = glyph.width_of(k, font, size, text, 0, text.len, 0)
+                print("agrees {rest}: {glyph.measure(k, face, s)} {wide}")
+            }
         } else {
             region one {
                 if word == "kerned" { kerned(k, face, rest) } else { answer(k, face, word, rest) }
