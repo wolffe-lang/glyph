@@ -58,6 +58,9 @@ than `room`, that is all. Otherwise it is taken. `wide` is the width of what was
 
 If `more` would be true before anything was taken, which takes one cluster longer than `most`, its characters are taken one at a time by the same rule instead, and at least one. So a caller that goes on from `to` always gets further.
 
+An `int` holds the width of 16,777,472 of the widest letters there can be, at the largest size. A width that passes the greatest `int` on its way is that, and one that passes the least is the least; there parts do not add up. To `reach` the first is
+wider than any room, and the second fits into every one.
+
 Clusters are found as if the text began at `from`, in the text as it is drawn: a broken piece is one U+FFFD and an ordinary character, so on broken bytes the places of clusters differ from those that `unicode.gb_next_bytes` finds, which takes
 each broken byte for a cluster.
 

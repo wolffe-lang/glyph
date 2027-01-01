@@ -67,6 +67,17 @@ fn kerned(n: Fine, u: int) -> int {
     if u < 0 then 0 - sized(n, 0 - u, n.em - 1) else sized(n, u, n.em)
 }
 
+// The greatest and the least number there is. A width that would pass one of them on its way stays there.
+const GREATEST: int = 9223372036854775807
+
+const LEAST: int = -9223372036854775807 - 1
+
+// As long as a width is not further from 0 than FAR, a STRETCH of letters can be added up without looking: each moves the pen by less than
+// 2^39 + 2^38, for its advance and for a kerning that stands in the table of pairs. Beyond it each letter goes the longer way.
+const FAR: int = 4611686018427387904
+
+const STRETCH: int = 4194304
+
 // How wide the text is so far, and what the next glyph must know of those before it.
 struct Walk {
     wide: int,
@@ -77,10 +88,12 @@ struct Walk {
     odd: bool,
     // The glyph of the character before the text, or -1.
     first: int,
+    // 1 once the width is GREATEST for good, -1 once it is LEAST.
+    past: int,
 }
 
 fn walk(f: sfnt.Font, q: Quick, before: int) -> Walk {
-    var w = Walk { wide: 0, last: -1, known: 128, odd: false, first: -1 }
+    var w = Walk { wide: 0, last: -1, known: 128, odd: false, first: -1, past: 0 }
     if before <= 0 || before > 0x10ffff then return w
     let g = look(f, q, before)
     if g < 0 || is_mark(f, q, g) then return w
@@ -134,6 +147,20 @@ fn seen_before(
     if w.first >= 0 && !unseen(f, q, lookup, w.first) then w.first else -1
 }
 
+// Move the pen, and no further than a number goes.
+fn go_on(mut w: Walk, by: int) {
+    if w.past != 0 then return
+    if by > 0 && w.wide > GREATEST - by {
+        w.wide = GREATEST
+        w.past = 1
+    } else if by < 0 && w.wide < LEAST - by {
+        w.wide = LEAST
+        w.past = -1
+    } else {
+        w.wide += by
+    }
+}
+
 // Put the glyph of the character at a place after the others.
 fn step(
     f: sfnt.Font,
@@ -158,8 +185,8 @@ fn step(
             if seen >= 0 { units += kern(f, q, l, seen, g) }
         }
     }
-    if units != 0 { w.wide += kerned(n, units) }
-    if plain || !is_mark(f, q, g) { w.wide += advanced(n, advance_of(f, q, g)) }
+    if units != 0 { go_on(mut w, kerned(n, units)) }
+    if plain || !is_mark(f, q, g) { go_on(mut w, advanced(n, advance_of(f, q, g))) }
     w.odd = !plain
     w.last = g
     w.known = if cp < 128 then cp else 128
@@ -167,7 +194,12 @@ fn step(
 
 // Whether the next letter may go the short way: everything up to here is known from the table of pairs.
 fn is_easy(q: Quick, w: Walk) -> bool {
-    q.apart.len > 0 && !w.odd && (w.known < 128 || w.last < 0)
+    q.apart.len > 0 && !w.odd && (w.known < 128 || w.last < 0) && w.wide < FAR && w.wide > -FAR
+}
+
+// Where a stretch from `at` ends that may go to `end`.
+fn stretch(at: int, end: int) -> int {
+    if end - at > STRETCH then at + STRETCH else end
 }
 
 // Note that a character below 128 is the last one.
@@ -226,7 +258,8 @@ fn measured(
                 wide += advanced(n, q.advance[known] as int)
                 at += 1
             }
-            while at < end {
+            let stop = stretch(at, end)
+            while at < stop {
                 let c = text[at] as int
                 if c > 127 { break }
                 let units = q.apart[(known & 127) << 7 | c] as int
@@ -240,6 +273,7 @@ fn measured(
         }
         let c = letter_at(text, at, end)
         step(f, q, n, mut w, text, from, at, c >> 3)
+        if w.past != 0 then return w.wide
         at += c & 7
     }
     w.wide
@@ -357,7 +391,7 @@ fn fitted(
     var calm = !each && room >= 0
     while true {
         if calm && is_easy(q, w) {
-            let way = along(q, n, text, at, stop, room, w, to, kept)
+            let way = along(q, n, text, at, stretch(at, stop), room, w, to, kept)
             to = way.to
             kept = way.kept
             if way.full { break }
@@ -371,7 +405,7 @@ fn fitted(
             begins = unicode.gb_boundary(mut st, c >> 3)
         }
         if begins && at > from {
-            if w.wide > room && !(each && to == from) then return Reach { to: to, wide: kept, more: false }
+            if (w.wide > room || w.past > 0) && !(each && to == from) then return Reach { to: to, wide: kept, more: false }
             to = at
             kept = w.wide
         }
