@@ -807,7 +807,7 @@ red = ["reach.accents", "width.parts"]
 name = "stop at a cluster that is longer than most before the room is looked at"
 file = "exact.lu"
 within = "fn fitted("
-edits = [["if w.wide > room && !(each && to == from) then return Reach { to: to, wide: kept, more: false }", "if w.wide > room && !(each && to == from) then return Reach { to: to, wide: kept, more: end > stop }"]]
+edits = [["if (w.wide > room || w.past > 0) && !(each && to == from) then return Reach { to: to, wide: kept, more: false }", "if (w.wide > room || w.past > 0) && !(each && to == from) then return Reach { to: to, wide: kept, more: end > stop }"]]
 red = ["reach.most"]
 
 [[plant]]
@@ -816,3 +816,17 @@ file = "exact.lu"
 within = "fn held("
 edits = [["if at < low then low else", ""]]
 red = ["reach.outside"]
+
+[[plant]]
+name = "add up any number of letters without looking whether the sum is held"
+file = "exact.lu"
+within = "fn stretch("
+edits = [["if end - at > STRETCH then at + STRETCH else end", "end"]]
+red = ["width.past"]
+
+[[plant]]
+name = "let a text that is wider than a number holds fit into the widest room"
+file = "exact.lu"
+within = "fn fitted("
+edits = [["(w.wide > room || w.past > 0)", "w.wide > room"]]
+red = ["width.past"]
