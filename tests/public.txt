@@ -15,6 +15,9 @@ fn even_digits
 fn ascent
 fn line_height
 fn measure
+struct Reach
+fn width_of
+fn reach
 fn caret_at
 fn byte_at
 fn next_cluster
