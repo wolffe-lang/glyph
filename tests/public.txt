@@ -8,6 +8,8 @@ fn read_font
 fn open_font
 fn font_fault
 fn family
+struct Measures
+fn measures
 fn dropped
 fn has_glyph
 fn face

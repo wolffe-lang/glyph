@@ -119,8 +119,8 @@ def head(em=1000, form=1, magic=0x5F0F3CF5):
     return u16(1, 0, 1, 0) + u32(0, magic) + u16(3, em) + bytes(16) + u16(-400, 0, 700, 700, 0, 8, 2, form, 0)
 
 
-def hhea(full, ascent=800, descent=-200):
-    return u16(1, 0, ascent, descent, 0, 1000) + bytes(22) + u16(full)
+def hhea(full, ascent=800, descent=-200, gap=0):
+    return u16(1, 0, ascent, descent, gap, 1000) + bytes(22) + u16(full)
 
 
 def runs(letters):
@@ -349,6 +349,37 @@ def heaped():
     last = lookup(2, 0, pairs2([1, 2, 3, 4], {2: 65535, 3: 1}, {2: 1, 3: 65535, 4: 1}, [[0, -10], [0, 40]]), pairs1({2: {3: -100, 4: -100}, 3: {2: -7}}))
     more = {0x391: 1, 0x3B1: 2, 0x3A9: 17, 0x410: 1, 0x412: 4, 0x430: 2, 0x441: 3, 0x4E2D: 3, 0x4E2E: 2}
     return file(tables(GPOS=gpos([("kern", [0, 1, 2, 3])], [far, far, far, last]), cmap=cmap((3, 1, map4(LETTERS | more)))))
+
+
+def post(under=-111, thick=47):
+    return u32(0x00030000, 0) + u16(under, thick) + bytes(20)
+
+
+def ruled(under=-111, thick=47, gap=57, strike=311, strike_thick=43, **change):
+    """A font that says all of its heights, each another number. Its 0 is 300 units wide."""
+    lines = os2(507, 709)
+    t = {"hhea": hhea(len(GLYPHS), 801, -203, gap), "os2": lines[:26] + u16(strike_thick, strike) + lines[30:], "post": post(under, thick), "cmap": cmap((3, 1, map4(LETTERS | {0x30: 7})))}
+    return tables(**(t | change))
+
+
+def ruled_oddly():
+    """The same with one thing another way, {name: font}. What each must answer is worked out in tools/check-rows."""
+    fine, lines = ruled(), ruled()["OS/2"]
+    out = {f"ruled-short-{n}": file(fine | {"post": post()[:n]}) for n in (0, 10, 11, 12)}
+    out |= {f"ruled-os2-{v}": file(fine | {"OS/2": u16(v) + lines[2:78]}) for v in (0, 1)}
+    return out | {"ruled-below": file(ruled(111, -47, -57, -311, -43)), "ruled-no-post": file({k: v for k, v in fine.items() if k != "post"}), "ruled-no-os2": file(ruled(os2=None)),
+                  "ruled-os2-29": file(fine | {"OS/2": u16(1) + lines[2:29]}), "ruled-far": file(fine, records={"post": lambda o, n: (o, 1 << 24)}),
+                  "ruled-twice": file(fine | {"posu": post(5, 6)}).replace(b"posu", b"post"), "ruled-no-zero": file(ruled(cmap=cmap((3, 1, map4(LETTERS)))))}
+
+
+def ruled_badly():
+    """[(name, font, what was read of its lines)]: what is broken is not read, and the rest is."""
+    fine = ruled()
+    return [("ruled-post-far", file(fine, records={"post": lambda o, n: (0xFFFFFFF0, n)}), "lines 0 0: 57 0 0 311 43"),
+            ("ruled-post-claims", file(fine, records={"post": lambda o, n: (o, 0xFFFFFFFF)}), "lines 0 0: 57 0 0 311 43"),
+            # Too short for the heights of letters, which its version promises: all of the table is dropped.
+            ("ruled-os2-short", file(fine | {"OS/2": fine["OS/2"][:88]}), "lines 0 0: 57 -111 47 0 0"),
+            ("ruled-at-limits", file(ruled(-32768, 32767, -32768, 32767, -32768)), "lines 0 0: -32768 -32768 32767 32767 -32768")]
 
 
 def worked():

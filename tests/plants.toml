@@ -841,3 +841,45 @@ name = "leave no room for the error of the product when rounding"
 file = "exact.lu"
 edits = [["const HALF: int = 1073774592", "const HALF: int = 1073741824"]]
 red = ["width.rounding"]
+
+[[plant]]
+name = "take an underline's place for its thickness"
+file = "sfnt/lines.lu"
+within = "pub(pkg) fn lines("
+edits = [["under: number(f, post, 8)", "under: number(f, post, 10)"], ["under_thick: number(f, post, 10)", "under_thick: number(f, post, 8)"]]
+red = ["cut", "forged", "forged.small", "fuzz", "fuzz.small", "measures.Inter-Regular", "measures.Inter-SemiBold", "measures.JetBrainsMono-Bold", "measures.JetBrainsMono-BoldItalic", "measures.JetBrainsMono-Italic", "measures.JetBrainsMono-Regular", "measures.made", "measures.no-zero", "measures.old-os2", "measures.short-post"]
+
+[[plant]]
+name = "read the room between lines without its sign"
+file = "sfnt/lines.lu"
+within = "pub(pkg) fn lines("
+edits = [["gap: number(f, table(f, 0x68686561, 36), 8)", "gap: number(f, table(f, 0x68686561, 36), 8) & 65535"]]
+red = ["forged", "forged.small", "measures.made"]
+
+[[plant]]
+name = "refuse a font that does not say where an underline goes"
+file = "sfnt/font.lu"
+within = "pub(pkg) fn read("
+edits = [["if f.source.why == \"\" { characters(mut f) }", "if f.source.why == \"\" { characters(mut f) }\n    if table(f, 0x706f7374, 0) < 0 { fault(mut f.source, \"missing_table\", \"post\", 0) }"]]
+red = ["cache.order", "cache.same", "cells.again", "cells.on", "cells.on.random", "cells.on.short", "cells.on.small", "cmap", "cut", "cut.small", "draw.bytes", "draw.bytes.random", "draw.bytes.small", "draw.forged", "draw.fuzz", "draw.large", "draw.random", "draw.scratch", "draw.small", "even.accents", "even.small", "forged", "forged.small", "fuzz", "fuzz.small", "hold.wide", "line.heaped", "line.heaped.small", "line.lines", "line.random", "line.shorten", "line.small", "line.text", "measures.no-post", "measures.short-post", "open", "picture.small.accents", "picture.small.cells", "picture.small.letters", "picture.small.missing", "picture.small.parts", "picture.small.quarters", "picture.small.unfitted", "reach.accents", "reach.broken", "reach.cluster", "reach.every-room", "reach.most", "reach.negative", "reach.outside", "reach.random", "reach.table", "read.bare", "read.digits", "read.far", "read.old", "read.plain", "width", "width.agrees", "width.before", "width.before.mark", "width.broken", "width.exact", "width.long", "width.parts", "width.past", "width.silent", "width.sizes", "width.small"]
+
+[[plant]]
+name = "believe that an underline's table lies in the file"
+file = "sfnt/lines.lu"
+within = "fn table("
+edits = [["size < least || start + size > f.source.bytes.len", "size < least"]]
+red = ["cut", "cut.small", "forged", "forged.small", "fuzz", "measures.short-post"]
+
+[[plant]]
+name = "read a line through the text from a table that was dropped"
+file = "sfnt/lines.lu"
+within = "pub(pkg) fn lines("
+edits = [["if name == \"OS/2\" { os2 = -1 }", "if name == \"OS/3\" { os2 = -1 }"]]
+red = ["forged", "forged.small"]
+
+[[plant]]
+name = "take a box for the font's own 0"
+file = "book.lu"
+within = "pub fn measures("
+edits = [["if zero > 0 then", "if zero >= 0 then"]]
+red = ["measures.no-zero"]

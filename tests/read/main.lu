@@ -78,6 +78,10 @@ fn answer(f: sfnt.Font, words: List[str]) {
                 region one { print("outline {g} {drawn(f, g)}") }
             }
         },
+        "lines" => {
+            let l = sfnt.lines(f)
+            print("lines {a} {b}: {l.gap} {l.under} {l.under_thick} {l.strike} {l.strike_thick}")
+        },
         "pairs" => {
             // Every pair of the glyphs a to b, and of these only those that some lookup moves.
             for k in 0..f.kern.len {
