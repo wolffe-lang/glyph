@@ -352,7 +352,7 @@ def heaped():
 
 
 def worked():
-    """The font of the examples in docs/LINES.md: an a 500 units wide and a b of 600, 50 closer together behind an a."""
+    """The font of the widths that tools/check-rows has worked out by hand: an a 500 units wide and a b of 600, 50 closer together behind an a."""
     glyphs = [GLYPHS[0], (500, GLYPHS[1][1]), (600, GLYPHS[2][1])]
     loca, glyf = outlines(glyphs)
     return file(tables(loca=loca, glyf=glyf, maxp=u32(0x00010000) + u16(len(glyphs)), hhea=hhea(len(glyphs)), cmap=cmap((3, 1, map4({0x61: 1, 0x62: 2}))),

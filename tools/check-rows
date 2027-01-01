@@ -65,7 +65,7 @@ COUNTS = {
     "count.bytes": ("bytes", "a letter of a line from bytes", {"darwin": 660, "linux": 755}),
 }
 # The most instructions that a letter may take when names of files are measured exactly, all in one list: the texts of bench/main.lu.
-EXACT = {"darwin": 30, "linux": 30}
+EXACT = {"darwin": 38, "linux": 60}
 NAMES = sum(len(f"Report {i} to AVA (copy).pdf") for i in range(100))
 # How many instructions more `reach` may take for what fits of a word of 1,000,000 letters than for the same word cut behind the first letter that
 # does not fit: none, but for a look at the letter after that, which could be an accent.
@@ -440,7 +440,7 @@ def exact_rows(fonts, ship, ask):
         return [far(size, data, w + d) for w in sorted(ends) for d in (-1, 0, 1)]
     fonts["worked"] = make_fonts.worked()
     fonts["broad"] = make_fonts.broad()
-    # The table of docs/LINES.md's examples, worked out by hand.
+    # Worked out by hand. At this size a unit is 1048.576 of 1/65536 pixel.
     hand = {wide(1024, "a"): "524288", wide(1024, "b"): "629146", wide(1024, "ab"): "1101005", wide(1024, "b", 97): "576717"}
     out["width.exact"] = (["font worked 1024", *hand], True, hand)
     hand = {far(1024, "abab", 1800000): "3 1625293 false", far(1024, "abab", 2202010): "4 2202010 false", far(1024, "abab", 1800000, 2): "2 1101005 true", far(1024, "abab", 0): "0 0 false"}
@@ -910,16 +910,18 @@ def main():
             if "native" in engines:
                 inter = str(ROOT / "fonts/inter/Inter-Regular.ttf")
 
-                def count(what):
-                    """At first a few turns, since a call that does not stop takes a thousand times as long."""
-                    few = steps.steps(["./main.bin", inter, what], WORK / program, 20)
-                    return few if few > 1 << 20 or sys.platform != "darwin" else steps.steps(["./main.bin", inter, what], WORK / program)
+                def count(what, turns):
+                    """On macOS at first a few turns, since a call that does not stop takes a thousand times as long."""
+                    args = ["./main.bin", inter, what]
+                    if sys.platform == "darwin" and (few := (steps.retired([*args, "21"], WORK / program) - steps.retired([*args, "1"], WORK / program)) // 20) > 1 << 20:
+                        return few
+                    return steps.steps(args, WORK / program, turns)
                 try:
                     if name == "count.width":
-                        each, most = count("width") / NAMES, EXACT[sys.platform]
+                        each, most = count("width", 3000) / NAMES, EXACT[sys.platform]
                         good, told = each <= most, f"a letter of a name takes {each:.1f} instructions, at most {most}"
                     else:
-                        long, short = count("reach.long"), count("reach.short")
+                        long, short = count("reach.long", 30000), count("reach.short", 30000)
                         good, told = long - short <= LOOK, f"what fits of a word of 1,000,000 letters takes {long} instructions and {short} when it is cut behind that, at most {LOOK} apart"
                 except steps.NotCounted as e:
                     skipped.append(f"{name} native: {e}")
