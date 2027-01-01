@@ -64,9 +64,11 @@ COUNTS = {
     "count.lone": ("lone", "a single cell in new colours", {"darwin": 2153, "linux": 2680}),
     "count.bytes": ("bytes", "a letter of a line from bytes", {"darwin": 660, "linux": 755}),
 }
-# The most instructions that a letter may take when names of files are measured exactly, all in one list: the texts of bench/main.lu.
-EXACT = {"darwin": 38, "linux": 60}
-NAMES = sum(len(f"Report {i} to AVA (copy).pdf") for i in range(100))
+# Exact widths of names of files, all of them in one list: the texts of bench/main.lu that have 27 letters. They may take so many times what `measure` takes.
+NAMES, LETTERS, TIMES = 90, 27, 1.5
+# A page asks for many short texts, so a call is held by itself: what a name takes less its letters. A letter is what each of 1,000 more takes in a text of
+# 1,000. This is the first count on each system, and a call may take a tenth more.
+CALL = {"darwin": 255, "linux": 250}
 # How many instructions more `reach` may take for what fits of a word of 1,000,000 letters than for the same word cut behind the first letter that
 # does not fit: none, but for a look at the letter after that, which could be an accent.
 LOOK = 64
@@ -755,7 +757,7 @@ def rows():
                                on(0, 20, 1, "#000000", b"A\xcc\x81\xff\xe4\xb8\xad", word="runagain", each=300), on(50, 20, 1, "#101010", "ab", word="runagain", each=300), "mixed",
                                "ink #eeeeee", on(1, 1, 1, "#203040", "QRSTUV", word="short"), "mixed", "stats"], False, {})
     # On the release build only; tools/steps.py counts.
-    out |= {name: ("counting", [], False, {}) for name in (*COUNTS, "count.width", "count.reach")}
+    out |= {name: ("counting", [], False, {}) for name in (*COUNTS, "count.width", "count.call", "count.reach")}
     fonts["wide"] = make_fonts.wide()
     fonts["narrow"] = make_fonts.narrow(len(fonts["wide"]))
     out |= {name: ("holding", [], False, {}) for name in HELD}
@@ -931,7 +933,7 @@ def main():
                 else:
                     print(f"PASS {name} native an open font holds {more[0]:.0f} KiB beyond its file, at most {BEYOND}" + (f", and {apart:.0f} more than one of 20 glyphs, at most {APART}" if len(more) > 1 else ""))
             continue
-        if program == "counting" and name in ("count.width", "count.reach"):
+        if program == "counting" and name in ("count.width", "count.call", "count.reach"):
             if "native" in engines:
                 inter = str(ROOT / "fonts/inter/Inter-Regular.ttf")
 
@@ -942,9 +944,13 @@ def main():
                         return few
                     return steps.steps(args, WORK / program, turns)
                 try:
-                    if name == "count.width":
-                        each, most = count("width", 3000) / NAMES, EXACT[sys.platform]
-                        good, told = each <= most, f"a letter of a name takes {each:.1f} instructions, at most {most}"
+                    if name != "count.reach":
+                        name_, old = count("width", 3000) / NAMES, count("measure", 3000) / NAMES
+                        letter = (count("width.2000", 30000) - count("width.1000", 30000)) / 1000
+                        call, most = name_ - LETTERS * letter, CALL[sys.platform] * 1.1
+                        told = f"a name takes {name_ / old:.2f} times what measure takes, at most {TIMES}: {name_ / LETTERS:.1f} instructions for each of its letters, and {old / LETTERS:.1f}" if name == "count.width" else (
+                            f"a call takes {call:.0f} instructions, at most {most:.0f}, and a letter {letter:.1f}")
+                        good = name_ <= TIMES * old if name == "count.width" else call <= most
                     else:
                         long, short = count("reach.long", 30000), count("reach.short", 30000)
                         good, told = long - short <= LOOK, f"what fits of a word of 1,000,000 letters takes {long} instructions and {short} when it is cut behind that, at most {LOOK} apart"

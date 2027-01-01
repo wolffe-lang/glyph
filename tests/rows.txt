@@ -141,6 +141,7 @@ count.fives
 count.lone
 count.bytes
 count.width
+count.call
 count.reach
 hold.Inter-Regular
 hold.JetBrainsMono-Regular
