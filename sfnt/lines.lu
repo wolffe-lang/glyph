@@ -1,0 +1,18 @@
+//! Where a font's lines go: looked up in its file when somebody asks, since a layout asks once for each font and no letter ever does. What an
+//! open font holds is taken along by every call that draws or measures.
+
+// The room between lines, the upper edge and the thickness of an underline, and those of a line through the text, in units. 0 if the font does not say.
+struct Lines {
+    pub(pkg) gap: int,
+    pub(pkg) under: int,
+    pub(pkg) under_thick: int,
+    pub(pkg) strike: int,
+    pub(pkg) strike_thick: int,
+}
+
+/// What a font that opened says of its lines.
+pub(pkg) fn lines(f: Font) -> Lines {
+    // Nothing of this is read yet.
+    assert(f.em > 0)
+    Lines { gap: 0, under: 0, under_thick: 0, strike: 0, strike_thick: 0 }
+}

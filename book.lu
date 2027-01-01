@@ -191,6 +191,39 @@ pub fn family(k: Book, font: int) -> str {
     k.fonts[font].family
 }
 
+/// What a font says of its own heights, in its units, up counting above 0. What it does not say is 0.
+pub struct Measures {
+    pub em: int,
+    pub up: int,
+    pub down: int,
+    pub gap: int,
+    pub small: int,
+    pub tall: int,
+    pub zero: int,
+    pub under: int,
+    pub under_thick: int,
+    pub strike: int,
+    pub strike_thick: int,
+}
+
+/// The measures of a font in the book.
+pub fn measures(k: Book, font: int) -> Measures {
+    let l = sfnt.lines(k.fonts[font])
+    Measures {
+        em: k.fonts[font].em,
+        up: k.fonts[font].ascent,
+        down: k.fonts[font].descent,
+        gap: l.gap,
+        small: k.fonts[font].small,
+        tall: k.fonts[font].tall,
+        zero: 0,
+        under: l.under,
+        under_thick: l.under_thick,
+        strike: l.strike,
+        strike_thick: l.strike_thick,
+    }
+}
+
 /// Tables of the font that are broken and not used. Without `GPOS` there is no kerning.
 pub fn dropped(k: Book, font: int) -> List[str] {
     copy k.fonts[font].dropped
