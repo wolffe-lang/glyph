@@ -241,6 +241,11 @@ def line_answers(asks, fonts):
             f = layout.Face(reader.Font(fonts[name]), int(size), bool(even))
             out.append(f"{ask}: {f.ascent()} {f.height()}")
             continue
+        if word == "rounding":
+            em, first, last, *units = rest.split()
+            count = len(units) if first != last else int(units[1]) - int(units[0]) + 1
+            out.append(f"rounding {em} {first} {last}: {count} units, 0 wrong")
+            continue
         if word in ("exact", "reach", "long", "past", "walk", "still"):
             out.append(f"{ask}: {exact_answer(word, rest.split(), f.f)}")
             continue
@@ -484,6 +489,20 @@ def exact_rows(fonts, ship, ask):
     out["width.past"] = (["font broad 131072", *hand, "font sunk 131072", *down], False, hand | down)
     sizes = [*range(1, 201), 0, -1, 63, 64, 65, 131071, 131072, 131073, 1 << 40]
     out["width.sizes"] = ([x for name in ("plain", "far", "broad") for x in (f"font {name} 832", *(wide(s, "AVoabA") for s in sizes))], True, {})
+    # Each size there is, with all that each typeface can give: its advances, and the sums of a value from each of its kerning lookups. Then every number of
+    # units at some sizes, in the smallest em, the largest and some between, at which a unit is small and large and lies next to where the way changes.
+    asks = []
+    for name in ship:
+        f = font(name)
+        sums = {0}
+        for _ in f.kern:
+            sums = {a + b for a in sums for b in f.values}
+        asks.append(f"rounding {f.em} 64 131072 " + " ".join(map(str, sorted(set(f.advance) | sums))))
+    # In an em of 3 times 2,048 and the like a width may lie in the very middle between two numbers while the product is a little off.
+    for em in (16, 1000, 1024, 2047, 2048, 6144, 12288, 16383, 16384):
+        edge = 32767 * em // 1024
+        asks += [f"rounding {em} {size} {size} -65536 65536" for size in sorted({64, 65, 832, 1111, 131071, 131072, *(max(64, min(131072, edge + d)) for d in (-1, 0, 1))})]
+    out["width.rounding"] = (asks, False, {})
     broken = [bytes.fromhex(x) for x in BROKEN]
     out["width.broken"] = (["font plain 832", *(x for data in broken for x in (wide(832, data), wide(832, data, 65), far(832, data, 1 << 40), far(832, data, 900000), far(832, data, 1 << 40, 2)))], True, {})
     # E4 B8 begins a character: it is one U+FFFD and one cluster, in the middle as at the end, and never two.

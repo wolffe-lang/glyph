@@ -116,6 +116,8 @@ class Font:
             if v > self.glyf.size or self.place and v < self.place[-1]:
                 raise Fault("bad_value", "loca", g * step)
             self.place.append(v)
+        # Every number that a kerning pair has, for the row about rounding.
+        self.values = {0}
         self.read_map(t["cmap"])
         self.dropped = []
         self.marks, self.mark_class, self.mark_sets = {}, {}, []
@@ -349,7 +351,9 @@ class Font:
         skip = 2 * (f1 & 3).bit_count()
 
         def value(p):
-            return t.i16(p + skip) if f1 & 4 else 0
+            v = t.i16(p + skip) if f1 & 4 else 0
+            self.values.add(v)
+            return v
         cover = self.coverage(t, at + t.u16(at + 2))
         if form == 1:
             n = t.u16(at + 8)

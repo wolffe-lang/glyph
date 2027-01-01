@@ -50,6 +50,7 @@ width.silent
 width.long
 width.past
 width.sizes
+width.rounding
 width.broken
 width.agrees
 width.Inter-Regular

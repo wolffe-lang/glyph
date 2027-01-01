@@ -67,6 +67,12 @@ fn kerned(n: Fine, u: int) -> int {
     if u < 0 then 0 - sized(n, 0 - u, n.em - 1) else sized(n, u, n.em)
 }
 
+/// What units are in 1/65536 pixel, as every width rounds them.
+#[allow(w0315)] // only the tests use it
+pub(pkg) fn rounded(em: int, size: int, u: int) -> int {
+    kerned(fine(em, halves(em), size), u)
+}
+
 // The greatest and the least number there is. A width that would pass one of them on its way stays there.
 const GREATEST: int = 9223372036854775807
 

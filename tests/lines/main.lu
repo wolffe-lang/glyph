@@ -191,6 +191,35 @@ fn unhexed(s: str, count: int) -> List[byte] {
     out
 }
 
+// `EM FIRST LAST UNITS`: how many of these units, or of all between two at a single size, at each size from FIRST to LAST, are not what the rule says, worked out here with a division.
+fn rounding(asked: str) {
+    var w = List[str]()
+    for x in asked.words() { (mut w).push(x) }
+    let em = number(w[0])
+    var units = List[int]()
+    for i in 3..w.len { (mut units).push(number(w[i])) }
+    if w[2] == w[1] {
+        // At a single size every number between the two that are given.
+        let last = units[1]
+        for u in units[0] + 1..last { (mut units).push(u) }
+    }
+    var wrong: int = 0
+    var first = ""
+    for size in number(w[1])..number(w[2]) + 1 {
+        for u in units {
+            // The nearest whole number to `u size 1024 / em`, a half going up: the floor of that and a half.
+            let n = 2 * u * size * 1024 + em
+            let q = n / (2 * em)
+            let want = if n % (2 * em) < 0 then q - 1 else q
+            if glyph.rounded(em, size, u) != want {
+                if wrong == 0 { first = " first {u} at {size}" }
+                wrong += 1
+            }
+        }
+    }
+    print("rounding {em} {w[1]} {w[2]}: {units.len} units, {wrong} wrong{first}")
+}
+
 fn told(r: glyph.Reach) -> str {
     "{r.to} {r.wide} {r.more}"
 }
@@ -353,6 +382,8 @@ fn main() -> int {
             print("open {rest}: {opened(rest)}")
         } else if is_exact(word) {
             region one { exact(k, font, word, rest) }
+        } else if word == "rounding" {
+            region one { rounding(rest) }
         } else if word == "agrees" {
             // What `measure` says of a text, and its exact width.
             region one {
