@@ -139,6 +139,8 @@ def answers(asks, fonts):
                     out.append(f"outline {g} {text}")
                 except reader.Fault as e:
                     out.append(f"outline {g} fault {e.why} {e.at}")
+        elif words[0] == "lines":
+            out.append(f"lines {a} {b}: {f.gap} {f.under} {f.under_thick} {f.strike} {f.strike_thick}")
         elif words[0] == "pairs":
             for k, (_, _, rules) in enumerate(f.kern):
                 for x in span:
@@ -248,6 +250,9 @@ def line_answers(asks, fonts):
             continue
         if word in ("exact", "reach", "long", "past", "walk", "still"):
             out.append(f"{ask}: {exact_answer(word, rest.split(), f.f)}")
+            continue
+        if word == "measures":
+            out.append("measures: " + " ".join(map(str, f.f.measures())))
             continue
         text = plain(rest)
         if word == "agrees":
@@ -578,6 +583,19 @@ def rows():
     out["cut"] = ([x for n in good for i in range(len(good[n])) for x in (f"cut {n} {i}", "map 60 70", "outline 0 19", "pairs 0 19")], False, {})
     out["cut.small"] = ([x for i in range(0, len(good["plain"]), 61) for x in (f"cut plain {i}", "map 60 70", "outline 0 19")], True, {})
 
+    # The same with a font that says where its lines go: cut, forged by hand and damaged. `lines 0 0` says what was read of that.
+    ruled = make_fonts.file(make_fonts.ruled())
+    fonts["ruled"] = ruled
+    out["cut"][0].extend(x for i in range(len(ruled)) for x in (f"cut ruled {i}", "lines 0 0"))
+    out["cut.small"][0].extend(x for i in range(0, len(ruled), 61) for x in (f"cut ruled {i}", "lines 0 0"))
+    for name, data, answer in make_fonts.ruled_badly():
+        fonts[name] = data
+        for row in ("forged", "forged.small"):
+            out[row][0].extend((f"font {name}", "lines 0 0"))
+            out[row][2][f"font {name}"] = (answer,)
+    damaged = {f"worn-{k}": v for k, v in spoiled({"ruled": ruled}, 500, seed=20270102, aim=True).items()}
+    fonts |= damaged
+
     def fuzz(which):
         asks = []
         for i in which:
@@ -588,8 +606,9 @@ def rows():
             except reader.Fault:
                 pass
         return asks
-    out["fuzz"] = (fuzz(range(FUZZ)), False, {})
-    out["fuzz.small"] = (fuzz(range(0, FUZZ, 100)), True, {})
+    worn = [[f"font {x}", "lines 0 0"] for x in damaged]
+    out["fuzz"] = (fuzz(range(FUZZ)) + sum(worn, []), False, {})
+    out["fuzz.small"] = (fuzz(range(0, FUZZ, 100)) + sum(worn[::25], []), True, {})
     # The fonts that ship, if they are here.
     for f in sorted((ROOT / "fonts").glob("*/*.ttf")):
         fonts[f.stem] = f.read_bytes()
@@ -628,6 +647,19 @@ def rows():
     texts = ask(["width"], mixed_texts(400))
     out["width"] = ("lines", [x for n in ("plain", "far", "bare", "digits", *sorted(ship)) for e in ("", " even") for x in (f"font {n} {64 * reader.Font(fonts[n]).em}{e}", *texts)], False, {})
     out["width.small"] = ("lines", [x for e in ("", " even") for x in (f"font digits 64000{e}", *texts[:60])], True, {})
+    for name in sorted(ship):
+        out[f"measures.{name}"] = ("lines", [f"font {name} 832", "measures"], False, {})
+    made = {"made": {"ruled": "1000 801 -203 57 507 709 300 -111 47 311 43", "ruled-below": "1000 801 -203 -57 507 709 300 111 -47 -311 -43"},
+            "no-post": {"ruled-no-post": "1000 801 -203 57 507 709 300 0 0 311 43"},
+            # Two bytes less than its second number needs, and just enough; and it may lie outside of the file, or be there twice: the first counts.
+            "short-post": {"ruled-short-0": "1000 801 -203 57 507 709 300 0 0 311 43", "ruled-short-10": "1000 801 -203 57 507 709 300 0 0 311 43", "ruled-short-11": "1000 801 -203 57 507 709 300 0 0 311 43",
+                           "ruled-short-12": "1000 801 -203 57 507 709 300 -111 47 311 43", "ruled-far": "1000 801 -203 57 507 709 300 0 0 311 43", "ruled-twice": "1000 801 -203 57 507 709 300 -111 47 311 43"},
+            "old-os2": {"ruled-os2-0": "1000 801 -203 57 0 0 300 -111 47 311 43", "ruled-os2-1": "1000 801 -203 57 0 0 300 -111 47 311 43", "ruled-os2-29": "1000 801 -203 57 0 0 300 -111 47 0 0",
+                        "ruled-no-os2": "1000 801 -203 57 0 0 300 -111 47 0 0"},
+            "no-zero": {"ruled-no-zero": "1000 801 -203 57 507 709 0 -111 47 311 43"}}
+    fonts |= make_fonts.ruled_oddly()
+    for name, those in made.items():
+        out[f"measures.{name}"] = ("lines", [x for n in those for x in (f"font {n} 832", "measures")], True, {f"font {n} 832": (f"measures: {v}",) for n, v in those.items()})
     out |= exact_rows(fonts, sorted(ship), ask)
     # Drawing. The names in `ship` have pictures that are looked at; the made fonts reach what those do not have.
     table = scenes()
@@ -854,7 +886,7 @@ def against_hand(lines, by_hand):
         got = lines[k][len(ask) + 2:] if k is not None else "no answer"
         if isinstance(want, tuple):
             after = lines[k + 1] if k is not None and k + 1 < len(lines) else "no answer"
-            if not got.startswith("opens") or not (after == want[0] or want[0].endswith("too_much") and after.startswith(want[0] + " ")):
+            if not got.startswith("opens") and not ask.endswith(" 832") or not (after == want[0] or want[0].endswith("too_much") and after.startswith(want[0] + " ")):
                 bad.append(f"{ask}: want {want[0]!r}, got {after[:80]!r}")
         elif want.startswith("dropped"):
             if not got.startswith("opens") or not got.endswith(" " + want):
