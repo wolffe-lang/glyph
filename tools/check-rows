@@ -64,6 +64,12 @@ COUNTS = {
     "count.lone": ("lone", "a single cell in new colours", {"darwin": 2153, "linux": 2680}),
     "count.bytes": ("bytes", "a letter of a line from bytes", {"darwin": 660, "linux": 755}),
 }
+# The most instructions that a letter may take when names of files are measured exactly, all in one list: the texts of bench/main.lu.
+EXACT = {"darwin": 30, "linux": 30}
+NAMES = sum(len(f"Report {i} to AVA (copy).pdf") for i in range(100))
+# How many instructions more `reach` may take for what fits of a word of 1,000,000 letters than for the same word cut behind the first letter that
+# does not fit: none, but for a look at the letter after that, which could be an accent.
+LOOK = 64
 # What `/usr/bin/time -l` may say, and what tools/steps.py must make of it: the row `count.said`. macOS leaves out a processor's counter that is 0.
 PLAIN = "        0.01 real         0.00 user         0.00 sys\n             1294336  maximum resident set size\n                 233  page reclaims\n"
 RETIRED, CYCLES = "            11508157  instructions retired\n", "             7239566  cycles elapsed\n"
@@ -160,6 +166,48 @@ def widths(w):
     return [*range(0, w + 2, 1 + w // 60), w - 1, w]
 
 
+def unhexed(text):
+    return b"" if text == "-" else bytes.fromhex(text)
+
+
+def hexed(data):
+    return (data if isinstance(data, bytes) else data.encode()).hex() or "-"
+
+
+def exact_answer(word, w, font):
+    """The second opinion on the questions about exact widths."""
+    def said(got):
+        return f"{got[0]} {got[1]} {str(got[2]).lower()}"
+    size = int(w[0])
+    if word == "exact":
+        return layout.width_of(font, size, unhexed(w[4]), int(w[2]), int(w[3]), int(w[1]))
+    if word == "reach":
+        before, a, z, room, most = map(int, w[1:6])
+        return said(layout.reach(font, size, unhexed(w[6]), a, z, before, room, most))
+    if word == "long":
+        # Letters and no accents, so that each round of them after the first is as wide as the second.
+        count, text = int(w[1]), unhexed(w[2]).decode()
+        each = layout.moves(font, size, text * 2)
+        first, later = sum(each[:len(text)]), sum(each[len(text):])
+        wide = first + later * (count - 1)
+        return f"{wide} | {count * len(w[2]) // 2} {wide} false | {(count * len(text) - 1) * len(w[2]) // 2 // len(text)} {wide - each[-1]} false"
+    if word == "walk":
+        text, at, got = unhexed(w[3]) + unhexed(w[5]) * int(w[4]), 0, []
+        while at < len(text):
+            got.append(layout.reach(font, size, text[at:at + int(w[2]) + 8], 0, 1 << 30, 0, int(w[1]), int(w[2])))
+            got[-1] = (got[-1][0] + at, *got[-1][1:])
+            at = got[-1][0]
+        return " ".join(map(said, got))
+    count, text, total = int(w[1]), unhexed(w[2]), 0
+    seen = {}
+    for i in range(count):
+        if i % 64 not in seen:
+            to, wide, _ = layout.reach(font, size, text, i % 8, len(text), 86, 100000 * (i % 64), len(text))
+            seen[i % 64] = to + wide + layout.width_of(font, size, text, i % 8, to, 86)
+        total += seen[i % 64]
+    return f"0 {total}"
+
+
 def line_answers(asks, fonts):
     out, f = [], None
     for ask in asks:
@@ -181,7 +229,17 @@ def line_answers(asks, fonts):
             f = layout.Face(reader.Font(fonts[name]), int(size), bool(even))
             out.append(f"{ask}: {f.ascent()} {f.height()}")
             continue
+        if word in ("exact", "reach", "long", "walk", "still"):
+            out.append(f"{ask}: {exact_answer(word, rest.split(), f.f)}")
+            continue
         text = plain(rest)
+        if word == "agrees":
+            wide = layout.width_of(f.f, f.s, text.encode(), 0, 1 << 30, 0)
+            # The exact width is this over `em`, and each of the n characters is rounded at most twice, by at most a half.
+            if abs(wide * f.e - f.shape(text)[1] * f.s * 1024) > len(text) * f.e:
+                raise SystemExit(f"FAIL tools/lines.py: {ask} is not what measure rounds up")
+            out.append(f"{ask}: {f.width(text)} {wide}")
+            continue
         w = f.width(text)
         if word == "text":
             n = len(text.encode())
@@ -290,6 +348,12 @@ NUMBERS = ["1,117.41 A1V", "10 of 7110-1", "1111", "0000", "7171", "A1\u03011 1A
 SENTENCES = ["The quick brown fox jumps over the lazy dog, twice.", "Report draft 7 (copy) \u2013 final-version_2026-12-27.tar.gz", "AVATAR To. We, \"LT\" x\u0301q\u0308",
              "na\u00efve caf\u00e9 \u2014 \u041f\u0440\u0438\u043b\u043e\u0436\u0435\u043d\u0438\u044f"]
 
+# Bytes that are not UTF-8, or hardly.
+BROKEN = [
+    "80 41", "bf bf 41", "c0 80 41", "c1 bf 41", "c3 41", "c3", "e0 80 80 41", "e0 9f bf 41", "e0 a0 41", "ed a0 80 41", "ed 9f bf 41", "e4 b8 41", "e4 b8", "e4 41",
+    "f0 80 80 80 41", "f0 8f bf bf 41", "f0 90 80 41", "f0 9f 98", "f1 80 80 80 41", "f4 8f bf bf 41", "f4 90 80 80 41", "f5 80 80 80 41", "ff fe 41", "41 cc 81 cc 41 cc 81",
+    "e4 b8 ad e4 b8 41", "ef bf bd 41", "c3 c3 a9", "f0 9f e4 b8 ad", "00 41", "41 00 80 56"]
+
 
 def random_texts(count):
     r = random.Random(20261227)
@@ -340,6 +404,106 @@ def spoiled(good, count, seed=20261226, aim=False):
                 data[spot:spot + size] = other[far:far + size]
         out[f"fuzz-{i}"] = bytes(data)
     return out
+
+
+def exact_rows(fonts, ship, ask):
+    """The rows `width.` and `reach.`, about widths in 1/65536 pixel."""
+    out, know = {}, {}
+
+    def font(name):
+        if name not in know:
+            know[name] = reader.Font(fonts[name])
+        return know[name]
+
+    def wide(size, text, before=0, a=0, z=1 << 30):
+        return f"exact {size} {before} {a} {z} {hexed(text)}"
+
+    def far(size, text, room, most=1 << 30, before=0, a=0, z=1 << 30):
+        return f"reach {size} {before} {a} {z} {room} {most} {hexed(text)}"
+
+    def parts(name, size, text):
+        """The whole, and for each cluster what stands before it and what from it on. Where no mark stands beside the cut these must add up, and
+        here it is seen that the second opinion says so too."""
+        data = text if isinstance(text, bytes) else text.encode()
+        asks, whole = [wide(size, data)], layout.width_of(font(name), size, data, 0, len(data), 0)
+        for at, before, adds in layout.cuts(font(name), data):
+            asks += [wide(size, data, 0, 0, at), wide(size, data, before, at)]
+            both = layout.width_of(font(name), size, data, 0, at, 0) + layout.width_of(font(name), size, data, at, len(data), before)
+            if adds and both != whole:
+                raise SystemExit(f"FAIL tools/lines.py: the parts of {text!r} in {name} do not add up at {at}: {both}, not {whole}")
+        return asks
+
+    def rooms(name, size, text):
+        """Each width at which one more cluster fits, and one less and one more than it."""
+        data = text.encode()
+        ends = {layout.width_of(font(name), size, data, 0, at, 0) for at, _, _ in layout.cuts(font(name), data)}
+        return [far(size, data, w + d) for w in sorted(ends) for d in (-1, 0, 1)]
+    fonts["worked"] = make_fonts.worked()
+    fonts["broad"] = make_fonts.broad()
+    # The table of docs/LINES.md's examples, worked out by hand.
+    hand = {wide(1024, "a"): "524288", wide(1024, "b"): "629146", wide(1024, "ab"): "1101005", wide(1024, "b", 97): "576717"}
+    out["width.exact"] = (["font worked 1024", *hand], True, hand)
+    hand = {far(1024, "abab", 1800000): "3 1625293 false", far(1024, "abab", 2202010): "4 2202010 false", far(1024, "abab", 1800000, 2): "2 1101005 true", far(1024, "abab", 0): "0 0 false"}
+    out["reach.table"] = (["font worked 1024", *hand], True, hand)
+    out["width.parts"] = ([x for name, size, texts in (("plain", 832, random_texts(150)), ("old", 704, random_texts(60))) for x in (f"font {name} {size}", *(y for t in texts for y in parts(name, size, t)))], False, {})
+    letters = "AVToWayLPr.,-'\u2019bdefgjkmnstuvwxzBCDEFGH10"
+    assert len(set(letters)) == 40
+    out["width.before"] = ([x for name in ("Inter-Regular", "digits", "heaped") for x in (f"font {name} 832", *(wide(832, b, ord(a) if c else 0) for a in letters for b in letters for c in (0, 1)))], False, {})
+    # Marks, characters that take no room, and numbers that are no characters are none; one that the font lacks is a box.
+    out["width.before.mark"] = (["font plain 832", *(wide(832, b, a) for a in (0, 0x301, 0x308, 0xAD, 0x200B, 0xFE0F, 65, 0xC1, 86, 10, 0x4E2D, 0x1F600, -1, 0x110000, 1 << 40) for b in ("V", "A", "\u0301V", "\u00adV", "o-"))], True, {})
+    # Between two letters that kern stands a character that takes no room.
+    silent = ["A\u00adV", "A\u200bV", "V\u00ad\u200bA\u200bV", "\u00adA\u00ad", "A\u0301\u00adV"]
+    out["width.silent"] = (["font plain 832", *(x for t in silent for x in parts("plain", 832, t))], True, {})
+    out["width.long"] = (["font broad 131072", "long 131072 10000000 61", "long 131072 5000000 6162", "font Inter-Regular 832", "long 832 2500000 41562e6f"], False, {})
+    sizes = [*range(1, 201), 0, -1, 63, 64, 65, 131071, 131072, 131073, 1 << 40]
+    out["width.sizes"] = ([x for name in ("plain", "far", "broad") for x in (f"font {name} 832", *(wide(s, "AVoabA") for s in sizes))], True, {})
+    broken = [bytes.fromhex(x) for x in BROKEN]
+    out["width.broken"] = (["font plain 832", *(x for data in broken for x in (wide(832, data), wide(832, data, 65), far(832, data, 1 << 40), far(832, data, 900000), far(832, data, 1 << 40, 2)))], True, {})
+    # E4 B8 begins a character: it is one U+FFFD and one cluster, in the middle as at the end, and never two.
+    whole, last = "e4b841", "41e4b8"
+    hand = {wide(1024, bytes.fromhex(whole)): "1279263", far(1024, bytes.fromhex(whole), 1 << 40): "3 1279263 false", far(1024, bytes.fromhex(whole), 1 << 40, 2): "2 629146 true",
+            far(1024, bytes.fromhex(whole), 1 << 40, 1): "2 629146 true", far(1024, bytes.fromhex(whole), 629146): "2 629146 false", far(1024, bytes.fromhex(whole), 629145): "0 0 false",
+            wide(1024, bytes.fromhex(last)): "1279263", far(1024, bytes.fromhex(last), 1 << 40): "3 1279263 false", far(1024, bytes.fromhex(last), 1 << 40, 2): "1 650117 true",
+            far(1024, bytes.fromhex(last), 1279262): "1 650117 false"}
+    out["reach.broken"] = (["font plain 1024", *hand, *(x for data in broken for x in parts("plain", 1024, data))], True, hand)
+    hand = {far(1024, "abab", 1 << 40, a=-3): "4 2202010 false", far(1024, "abab", 1 << 40, a=-3, z=2): "2 1101005 false", far(1024, "abab", 0, a=-3): "0 0 false", far(1024, "abab", 1 << 40, a=9): "4 0 false",
+            far(1024, "abab", 1 << 40, a=9, z=1): "4 0 false", far(1024, "abab", 1 << 40, a=3, z=1): "3 0 false", far(1024, "abab", 1 << 40, a=1, z=-2): "1 0 false", far(1024, "abab", -1, a=4): "4 0 false",
+            wide(1024, "abab", a=-3): "2202010", wide(1024, "abab", a=9): "0", wide(1024, "abab", a=3, z=1): "0", far(1024, "", 5): "0 0 false", wide(1024, ""): "0"}
+    out["reach.outside"] = (["font worked 1024", *hand], True, hand)
+    out["width.agrees"] = ([x for name in ("plain", "far", "bare", "digits", *ship) for size in (832, 64 * font(name).em) for x in (f"font {name} {size}", *ask(["agrees"], [*mixed_texts(400), *SENTENCES, *NUMBERS]))], False, {})
+    for name in ship:
+        out[f"width.{name}"] = ([f"font {name} 832", *(wide(size, t, before) for size in (704, 832, 1248, 2111) for t in (*SENTENCES, *NUMBERS) for before in (0, 65, 0x301, 0x413))], False, {})
+    twenty = "AVo-c A\u0301VA. vo\u2014AVAV.c"
+    assert len(layout.clusters(twenty)) == 20
+    out["reach.every-room"] = ([x for name in ("plain", "Inter-Regular") for x in (f"font {name} 832", *rooms(name, 832, twenty))], False, {})
+    out["reach.most"] = (["font plain 832", *(far(832, t, room, most) for t in ("A\u0301Vo\u0301\u0308c", "\u4e2d\u0301A") for room in (1 << 40, 1200000, 0, -1) for most in range(-1, len(t.encode()) + 2))], True, {})
+    accents = ["A\u0301V", "A\u0301\u0308VA\u0308", "\u0301A", "o\u0301\u0301\u0308-", "A\u00ad\u0301V", "V\u0308A\u0301V\u0308", "\U0001F468\u200d\U0001F469A", "A\r\nV", "\U0001F1E9\U0001F1EA\U0001F1EBA"]
+    out["reach.accents"] = ([x for name in ("plain", "counted") for x in (f"font {name} 832", *(y for t in accents for y in (*rooms(name, 832, t), *parts(name, 832, t))))], True, {})
+    out["reach.cluster"] = (["font plain 832", *(f"walk 832 {room} {most} 41 10000 cc81" for room in (1 << 40, 0) for most in (1024,)), "walk 832 1099511627776 1023 41 10000 cc88", "walk 832 0 1 41 50 cc81"], False, {})
+    # Kerning so strong that a text with one letter more is narrower, or narrower than nothing.
+    strong = ["AV", "VA", "AVA", "a\u4e2dc", "A"]
+    out["reach.negative"] = ([x for name in ("heaped", "broad", "plain") for x in (f"font {name} 832", *(y for t in strong for y in rooms(name, 832, t)),
+                              *(far(832, t, room, before=b) for t in ("V", "VA", "b", "A", "\u0301") for b in (0, 65, 97) for room in (-1, -400000, -30000000, 0, -(1 << 40))))], True, {})
+    out["reach.steady"] = (["font Inter-Regular 832", f"still 832 100000 {hexed(SENTENCES[2])}", f"still 832 100000 {hexed(SENTENCES[3])}"], False, {})
+    r, asks = random.Random(20270101), []
+    # Fonts as odd as they may be: kerning that passes over letters, accents that take room, advances of nothing.
+    odd = {f"odd-{i}": make_fonts.woven(random.Random(f"exact-{i}")) for i in range(40)}
+    fonts |= odd
+    for name in (*odd, "plain", "digits", "heaped", "old", *ship):
+        size = r.choice((64, 300, 832, 832, 1111, 4000, 131072))
+        asks.append(f"font {name} {size}")
+        for _ in range(60):
+            letters = make_fonts.WOVEN + "\u00ad\u200b" if name in odd else "AVTo.a\u0301\u0308\u00e9\u0413\u0410\u4e2d\n\u00ad1-"
+            data = bytearray("".join(r.choice(letters) for _ in range(r.randrange(0, 24))).encode())
+            if data and r.random() < 0.2:
+                data[r.randrange(len(data))] = r.randrange(256)
+            data, before = bytes(data), r.choice((0, 0, *map(ord, letters)))
+            a, z = r.randrange(-1, 4), r.choice((1 << 30, r.randrange(-1, len(data) + 2)))
+            whole = layout.width_of(font(name), size, data, a, z, before)
+            room = r.choice((whole, whole // 2, whole // 3, whole - 1, r.randrange(-100000, 9000000), 1 << 40))
+            asks += [wide(size, data, before, a, z), far(size, data, room, r.choice((1 << 30, 1 << 30, r.randrange(0, 12))), before, a, z)]
+    out["reach.random"] = (asks, False, {})
+    return {k: ("lines", *v) for k, v in out.items()}
 
 
 def rows():
@@ -418,6 +582,7 @@ def rows():
     texts = ask(["width"], mixed_texts(400))
     out["width"] = ("lines", [x for n in ("plain", "far", "bare", "digits", *sorted(ship)) for e in ("", " even") for x in (f"font {n} {64 * reader.Font(fonts[n]).em}{e}", *texts)], False, {})
     out["width.small"] = ("lines", [x for e in ("", " even") for x in (f"font digits 64000{e}", *texts[:60])], True, {})
+    out |= exact_rows(fonts, sorted(ship), ask)
     # Drawing. The names in `ship` have pictures that are looked at; the made fonts reach what those do not have.
     table = scenes()
     for name, lines_ in table.items():
@@ -479,10 +644,7 @@ def rows():
     whole = [(0, 15, -3, 999, x.encode()) for x in TEXTS if len(x) < 20]
     mixed = "A\u0301V\u00e9\u4e2d\U0001f600o".encode()
     parts = [(0, 15, a, z, mixed) for a in range(-1, len(mixed) + 2) for z in range(-1, len(mixed) + 2)]
-    broken = [(0, 15, 0, 99, bytes.fromhex(x)) for x in (
-        "80 41", "bf bf 41", "c0 80 41", "c1 bf 41", "c3 41", "c3", "e0 80 80 41", "e0 9f bf 41", "e0 a0 41", "ed a0 80 41", "ed 9f bf 41", "e4 b8 41", "e4 b8", "e4 41",
-        "f0 80 80 80 41", "f0 8f bf bf 41", "f0 90 80 41", "f0 9f 98", "f1 80 80 80 41", "f4 8f bf bf 41", "f4 90 80 80 41", "f5 80 80 80 41", "ff fe 41", "41 cc 81 cc 41 cc 81",
-        "e4 b8 ad e4 b8 41", "ef bf bd 41", "c3 c3 a9", "f0 9f e4 b8 ad", "00 41", "41 00 80 56")]
+    broken = [(0, 15, 0, 99, bytes.fromhex(x)) for x in BROKEN]
     out["draw.bytes"] = ("drawing", from_bytes("bytes", "plain", whole + broken) + from_bytes("bytes.parts", "plain", parts) + from_bytes("bytes.sign", "JetBrainsMono-Regular", broken), False, {})
     out["draw.bytes.small"] = ("drawing", from_bytes("bytes.small", "plain", whole[:6] + broken + 4 * [(0, 15, 0, 9, bytes.fromhex("41ccff56"))]), True, {})
     r, odd = random.Random(7), []
@@ -568,7 +730,7 @@ def rows():
                                on(0, 20, 1, "#000000", b"A\xcc\x81\xff\xe4\xb8\xad", word="runagain", each=300), on(50, 20, 1, "#101010", "ab", word="runagain", each=300), "mixed",
                                "ink #eeeeee", on(1, 1, 1, "#203040", "QRSTUV", word="short"), "mixed", "stats"], False, {})
     # On the release build only; tools/steps.py counts.
-    out |= {name: ("counting", [], False, {}) for name in COUNTS}
+    out |= {name: ("counting", [], False, {}) for name in (*COUNTS, "count.width", "count.reach")}
     fonts["wide"] = make_fonts.wide()
     fonts["narrow"] = make_fonts.narrow(len(fonts["wide"]))
     out |= {name: ("holding", [], False, {}) for name in HELD}
@@ -743,6 +905,32 @@ def main():
                     failures.append(f"{name} native: {wrong}")
                 else:
                     print(f"PASS {name} native an open font holds {more[0]:.0f} KiB beyond its file, at most {BEYOND}" + (f", and {apart:.0f} more than one of 20 glyphs, at most {APART}" if len(more) > 1 else ""))
+            continue
+        if program == "counting" and name in ("count.width", "count.reach"):
+            if "native" in engines:
+                inter = str(ROOT / "fonts/inter/Inter-Regular.ttf")
+
+                def count(what):
+                    """At first a few turns, since a call that does not stop takes a thousand times as long."""
+                    few = steps.steps(["./main.bin", inter, what], WORK / program, 20)
+                    return few if few > 1 << 20 or sys.platform != "darwin" else steps.steps(["./main.bin", inter, what], WORK / program)
+                try:
+                    if name == "count.width":
+                        each, most = count("width") / NAMES, EXACT[sys.platform]
+                        good, told = each <= most, f"a letter of a name takes {each:.1f} instructions, at most {most}"
+                    else:
+                        long, short = count("reach.long"), count("reach.short")
+                        good, told = long - short <= LOOK, f"what fits of a word of 1,000,000 letters takes {long} instructions and {short} when it is cut behind that, at most {LOOK} apart"
+                except steps.NotCounted as e:
+                    skipped.append(f"{name} native: {e}")
+                    continue
+                except steps.Unreadable as e:
+                    good, told = False, str(e)
+                ran += 1
+                if good:
+                    print(f"PASS {name} native {told}, counted by {steps.COUNTER}")
+                else:
+                    failures.append(f"{name} native: {told}")
             continue
         if program == "counting":
             if "native" in engines:
