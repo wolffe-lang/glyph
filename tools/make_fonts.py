@@ -351,6 +351,22 @@ def heaped():
     return file(tables(GPOS=gpos([("kern", [0, 1, 2, 3])], [far, far, far, last]), cmap=cmap((3, 1, map4(LETTERS | more)))))
 
 
+def worked():
+    """The font of the examples in docs/LINES.md: an a 500 units wide and a b of 600, 50 closer together behind an a."""
+    glyphs = [GLYPHS[0], (500, GLYPHS[1][1]), (600, GLYPHS[2][1])]
+    loca, glyf = outlines(glyphs)
+    return file(tables(loca=loca, glyf=glyf, maxp=u32(0x00010000) + u16(len(glyphs)), hhea=hhea(len(glyphs)), cmap=cmap((3, 1, map4({0x61: 1, 0x62: 2}))),
+                       hmtx=b"".join(u16(a, 0) for a, _ in glyphs), GPOS=gpos([("kern", [0])], [lookup(2, 0, pairs1({1: {2: -50}}))]), GDEF=None))
+
+
+def broad():
+    """Letters as wide as a number of 16 bits goes, in the smallest em there is: a is 65,535 units, b 65,534 and, behind an a, 32,768 closer."""
+    glyphs = [GLYPHS[0], (65535, GLYPHS[1][1]), (65534, GLYPHS[2][1])]
+    loca, glyf = outlines(glyphs)
+    return file(tables(head=head(em=16), loca=loca, glyf=glyf, maxp=u32(0x00010000) + u16(len(glyphs)), hhea=hhea(len(glyphs)), cmap=cmap((3, 1, map4({0x61: 1, 0x62: 2}))),
+                       hmtx=b"".join(u16(a, 0) for a, _ in glyphs), GPOS=gpos([("kern", [0])], [lookup(2, 0, pairs1({1: {2: -32768}}))]), GDEF=None))
+
+
 def large():
     """A square of 32,767 units at A; the same with an advance of 1 at U+2500, so that a cell stretches it 32,767 times; half a cell at U+2501
     and U+2592; and a line of 32,767 by 1 at the hyphen."""
