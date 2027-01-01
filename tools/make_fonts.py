@@ -352,11 +352,17 @@ def heaped():
 
 
 def worked():
-    """The font of the widths that tools/check-rows has worked out by hand: an a 500 units wide and a b of 600, 50 closer together behind an a."""
-    glyphs = [GLYPHS[0], (500, GLYPHS[1][1]), (600, GLYPHS[2][1])]
+    """The font of the widths that tools/check-rows has worked out by hand: an a 500 units wide, a b of 600 and a c of 620. A b stands 50 closer behind an
+    a and 30 closer behind a c."""
+    glyphs = [GLYPHS[0], (500, GLYPHS[1][1]), (600, GLYPHS[2][1]), (620, GLYPHS[3][1])]
     loca, glyf = outlines(glyphs)
-    return file(tables(loca=loca, glyf=glyf, maxp=u32(0x00010000) + u16(len(glyphs)), hhea=hhea(len(glyphs)), cmap=cmap((3, 1, map4({0x61: 1, 0x62: 2}))),
-                       hmtx=b"".join(u16(a, 0) for a, _ in glyphs), GPOS=gpos([("kern", [0])], [lookup(2, 0, pairs1({1: {2: -50}}))]), GDEF=None))
+    return file(tables(loca=loca, glyf=glyf, maxp=u32(0x00010000) + u16(len(glyphs)), hhea=hhea(len(glyphs)), cmap=cmap((3, 1, map4({0x61: 1, 0x62: 2, 0x63: 3}))),
+                       hmtx=b"".join(u16(a, 0) for a, _ in glyphs), GPOS=gpos([("kern", [0])], [lookup(2, 0, pairs1({1: {2: -50}, 3: {2: -30}}))]), GDEF=None))
+
+
+def pressed():
+    """The made font with one kerning lookup, which sees marks: a V stands 40 closer behind the accent."""
+    return file(tables(GPOS=gpos([("kern", [0])], [lookup(2, 0, pairs1({5: {4: -40}}))])))
 
 
 def broad():

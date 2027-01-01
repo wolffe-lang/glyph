@@ -442,6 +442,8 @@ def exact_rows(fonts, ship, ask):
     fonts["broad"] = make_fonts.broad()
     # Worked out by hand. At this size a unit is 1048.576 of 1/65536 pixel.
     hand = {wide(1024, "a"): "524288", wide(1024, "b"): "629146", wide(1024, "ab"): "1101005", wide(1024, "b", 97): "576717"}
+    # 650117.12 goes down. Two b are 1258291.2 before they are rounded, and each is 629145.6. Behind a c the kerning is -31457.28 and goes down by itself.
+    hand |= {wide(1024, "c"): "650117", wide(1024, "bb"): "1258292", wide(1024, "cb"): "1247806"}
     out["width.exact"] = (["font worked 1024", *hand], True, hand)
     hand = {far(1024, "abab", 1800000): "3 1625293 false", far(1024, "abab", 2202010): "4 2202010 false", far(1024, "abab", 1800000, 2): "2 1101005 true", far(1024, "abab", 0): "0 0 false"}
     out["reach.table"] = (["font worked 1024", *hand], True, hand)
@@ -450,7 +452,10 @@ def exact_rows(fonts, ship, ask):
     assert len(set(letters)) == 40
     out["width.before"] = ([x for name in ("Inter-Regular", "digits", "heaped") for x in (f"font {name} 832", *(wide(832, b, ord(a) if c else 0) for a in letters for b in letters for c in (0, 1)))], False, {})
     # Marks, characters that take no room, and numbers that are no characters are none; one that the font lacks is a box.
-    out["width.before.mark"] = (["font plain 832", *(wide(832, b, a) for a in (0, 0x301, 0x308, 0xAD, 0x200B, 0xFE0F, 65, 0xC1, 86, 10, 0x4E2D, 0x1F600, -1, 0x110000, 1 << 40) for b in ("V", "A", "\u0301V", "\u00adV", "o-"))], True, {})
+    # The accent is kerned with the V where both are in the text, and not where it stands before: 560 units are 587202.56, and 40 are 41943.04.
+    fonts["pressed"] = make_fonts.pressed()
+    hand = {wide(1024, "V", 0x301): "587203", wide(1024, "\u0301V"): "545260"}
+    out["width.before.mark"] = (["font plain 832", *(wide(832, b, a) for a in (0, 0x301, 0x308, 0xAD, 0x200B, 0xFE0F, 65, 0xC1, 86, 10, 0x4E2D, 0x1F600, -1, 0x110000, 1 << 40) for b in ("V", "A", "\u0301V", "\u00adV", "o-")), "font pressed 1024", *hand], True, hand)
     # Between two letters that kern stands a character that takes no room.
     silent = ["A\u00adV", "A\u200bV", "V\u00ad\u200bA\u200bV", "\u00adA\u00ad", "A\u0301\u00adV"]
     out["width.silent"] = (["font plain 832", *(x for t in silent for x in parts("plain", 832, t))], True, {})
