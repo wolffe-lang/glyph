@@ -384,6 +384,11 @@ fn main() -> int {
             region one { exact(k, font, word, rest) }
         } else if word == "rounding" {
             region one { rounding(rest) }
+        } else if word == "measures" {
+            let m = glyph.measures(k, font)
+            print(
+                "measures: {m.em} {m.up} {m.down} {m.gap} {m.small} {m.tall} {m.zero} {m.under} {m.under_thick} {m.strike} {m.strike_thick}",
+            )
         } else if word == "agrees" {
             // What `measure` says of a text, and its exact width.
             region one {

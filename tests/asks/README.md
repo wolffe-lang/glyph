@@ -11,6 +11,7 @@
 | `pairs A B` | which pairs of the glyphs A to B each kerning lookup moves, and by how much |
 | `spots A B` | where each mark stands on each letter |
 | `unseen A B` | which glyphs each kerning lookup passes over |
+| `lines 0 0` | the room between lines, and the places and thicknesses of an underline and of a line through the text |
 
 `tools/check-rows` writes most questions itself. No answer is stored here: those worked out by hand are beside the forged fonts, in
 `tools/make_fonts.py`.
@@ -27,6 +28,8 @@
 | `shape T` | each glyph and its place, in units |
 | `steady T` | how much memory calls leave with their caller: none, or little more than what they answer |
 | `kerned T` | which pairs of these characters are closer or further apart than their widths say |
+
+`measures` asks for all that `measures` says of the font, in the order of its fields.
 
 These are about exact widths. SIZE is in 1/64 pixel, BEFORE a character's number, and HEX the bytes of the text, or `-` for none.
 
