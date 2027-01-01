@@ -8,7 +8,7 @@ the rows a plant names must fail, no fewer and no more, so that a row is known t
 copy, which must be green, so that a gate that is red for another reason cannot pass for a caught fault. With --part 1/2, 2/2 the faults
 are shared out over two runs, and over more in the same way.
 
-A row that this machine cannot run catches nothing here (tools/check-rows names it after SKIP). A fault that no other row would catch is then
+A row that this machine cannot run catches nothing here (tools/check-rows names it after SKIP), also when the fault makes it fail. A fault that no other row would catch is then
 skipped too, by name, and is no pass; the last line says how many there are.
 """
 import argparse
@@ -53,7 +53,18 @@ def gate(kind):
     return got.returncode, got.stdout + got.stderr
 
 
+def judged(named, rows, blind, lines):
+    """The rows that failed, and the rows that should have: `named` is what a plant names, `blind` what this machine cannot run."""
+    red = sorted({m[1] for x in lines if (m := re.match(r"FAIL (\S+) native: ", x))} - blind)
+    want = sorted({x for w in named for x in rows if x == w or w[-1] == "*" and x.startswith(w[:-1])} - blind)
+    return red, want
+
+
 def main():
+    # A machine that cannot count skips a counting row while the program runs to its end, and fails it when the fault stops the program.
+    got = judged(["cells", "count.*"], ["cells", "count.run"], {"count.run"}, ["FAIL cells native: 1", "FAIL count.run native: 134"])
+    if got != (["cells"], ["cells"]):
+        raise SystemExit(f"FAIL a row that this machine cannot run is counted against a fault: {got}")
     p = argparse.ArgumentParser()
     p.add_argument("--only")
     p.add_argument("--part", default="1/1")
@@ -84,9 +95,8 @@ def main():
         code, out = gate(kind)
         lines = [x for x in out.splitlines() if x.startswith("FAIL")]
         if kind == "rows":
-            red = sorted({m[1] for x in lines if (m := re.match(r"FAIL (\S+) native: ", x))})
             rows = [x for x in (ROOT / "tests/rows.txt").read_text().split("\n") if x and x[0] != "#"]
-            want = sorted({x for w in plant["red"] for x in rows if x == w or w[-1] == "*" and x.startswith(w[:-1])} - blind)
+            red, want = judged(plant["red"], rows, blind, lines)
             wrong = red != want or not want or code == 0 or "does not build" in out
         else:
             red = lines
