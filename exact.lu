@@ -1,4 +1,8 @@
-//! Widths in 1/65536 pixel of a part of a list of bytes, and how much of it fits. docs/LINES.md has the rule, under "Exact widths".
+//! Widths in 1/65536 pixel of a part of a list of bytes, and how much of it fits. docs/LINES.md has the rule, under "Exact widths". Nothing here
+//! makes room for anything: a text may be of any length, and a page asks for thousands of them.
+
+use glyph.sfnt
+use glyph.unicode
 
 /// How far a part of a text reaches, and whether it was cut short only by `most`.
 pub struct Reach {
@@ -7,7 +11,179 @@ pub struct Reach {
     pub more: bool,
 }
 
-/// How wide the text in the bytes `from` to `to` of a list is in a font, in 1/65536 pixel.
+// How dividing by twice an em is done: multiply by `by` and shift.
+struct Halves {
+    by: int,
+    shift: int,
+}
+
+fn halves(em: int) -> Halves {
+    var shift: int = 18
+    while 1 << (shift - 18) / 2 < em { shift += 2 }
+    Halves { by: ((1 << shift) + 2 * em - 1) / (2 * em), shift: shift }
+}
+
+// How units become 1/65536 pixel: `u` of them are `half(u * one / em)`. For up to 65,535 units that is found without a division, as `u * whole`
+// and `(u * rest + em) / (2 em)`, where dividing is multiplying by `by`, which is 2^shift / (2 em) rounded up. With a shift of 18 and twice the bits of
+// `em` the error is below 1 / (2 em), and so never changes the whole part of the answer.
+struct Fine {
+    one: int,
+    em: int,
+    whole: int,
+    rest: int,
+    by: int,
+    shift: int,
+}
+
+fn fine(em: int, h: Halves, size: int) -> Fine {
+    let s = if size < 64 then 64 else if size > 131072 then 131072 else size
+    let one = s * 1024
+    let whole = one / em
+    Fine {
+        one: one,
+        em: em,
+        whole: whole,
+        rest: 2 * (one - whole * em),
+        by: h.by,
+        shift: h.shift,
+    }
+}
+
+// What up to 65,535 units are, where `up` is `em`, or one less so that a half goes down. The masks change nothing: an em is from 16 to 16,384 and a size up
+// to 131,072. They let the compiler see that no product here can be too large, which saves a check for each in every letter.
+fn sized(n: Fine, u: int, up: int) -> int {
+    let over = (u & 65535) * (n.rest & 32767) + (up & 32767) & 0x7fffffff
+    (u & 65535) * (n.whole & 0xffffff) + (over * (n.by & 0xffffffff) >> (n.shift & 63))
+}
+
+// An advance, which is from 0 to 65,535 units.
+fn advanced(n: Fine, u: int) -> int {
+    sized(n, u, n.em)
+}
+
+// A sum of kerning, of any size and sign. A half goes up, so below 0 it goes toward 0.
+fn kerned(n: Fine, u: int) -> int {
+    if u < -65535 || u > 65535 then return sfnt.half(u * n.one, n.em)
+    if u < 0 then 0 - sized(n, 0 - u, n.em - 1) else sized(n, u, n.em)
+}
+
+// How wide the text is so far, and what the next glyph must know of those before it.
+struct Walk {
+    wide: int,
+    // The last glyph as `look` has it, or -1, and its character if that is below 128, else 128. Both hold only while `odd` is false: then every
+    // kerning lookup saw it last. Otherwise `seen_before` looks for what each lookup saw.
+    last: int,
+    known: int,
+    odd: bool,
+    // The glyph of the character before the text, or -1.
+    first: int,
+}
+
+fn walk(f: sfnt.Font, q: Quick, before: int) -> Walk {
+    var w = Walk { wide: 0, last: -1, known: 128, odd: false, first: -1 }
+    if before <= 0 || before > 0x10ffff then return w
+    let g = look(f, q, before)
+    if g < 0 || is_mark(f, q, g) then return w
+    w.first = g
+    if is_plain(f, q, g) {
+        w.last = g
+        if before < 128 { w.known = before }
+    } else {
+        w.odd = true
+    }
+    w
+}
+
+// The character at a place before `end`, times 8, and how many bytes it has. Broken bytes are U+FFFD, as `mended` has them.
+fn letter_at(text: List[byte], at: int, end: int) -> int {
+    let n = character_at(text, at, end)
+    if n < 0 then return 0xfffd * 8 - n
+    let c = text[at] as int
+    if n == 1 then return c * 8 + 1
+    var cp = c & 127 >> n
+    for i in 1..n { cp = cp * 64 + (text[at + i] as int & 63) }
+    cp * 8 + n
+}
+
+// Where the character begins that ends at a place behind `from`. A first byte always begins one; what follows it belongs to it or stands alone.
+fn letter_before(text: List[byte], from: int, end: int) -> int {
+    var at = end - 1
+    while at > from && at > end - 4 && text[at] as int & 192 == 128 { at -= 1 }
+    let n = character_at(text, at, end)
+    if n == end - at || 0 - n == end - at then at else end - 1
+}
+
+// The last glyph before a place that a kerning lookup saw, or -1. Each lookup passes over the same letters once, so all of a text takes no longer
+// than its length.
+fn seen_before(
+    f: sfnt.Font,
+    q: Quick,
+    w: Walk,
+    text: List[byte],
+    from: int,
+    place: int,
+    lookup: int,
+) -> int {
+    var at = place
+    while at > from {
+        let begin = letter_before(text, from, at)
+        let g = look(f, q, letter_at(text, begin, at) >> 3)
+        if g >= 0 && !unseen(f, q, lookup, g) then return g
+        at = begin
+    }
+    if w.first >= 0 && !unseen(f, q, lookup, w.first) then w.first else -1
+}
+
+// Put the glyph of the character at a place after the others.
+fn step(
+    f: sfnt.Font,
+    q: Quick,
+    n: Fine,
+    mut w: Walk,
+    text: List[byte],
+    from: int,
+    at: int,
+    cp: int,
+) {
+    let g = look(f, q, cp)
+    if g < 0 then return
+    let plain = is_plain(f, q, g)
+    var units: int = 0
+    if plain && !w.odd {
+        if w.last >= 0 { units = pair(f, q, w.last, g) }
+    } else {
+        for l in 0..f.kern.len {
+            if unseen(f, q, l, g) { continue }
+            let seen = if w.odd then seen_before(f, q, w, text, from, at, l) else w.last
+            if seen >= 0 { units += kern(f, q, l, seen, g) }
+        }
+    }
+    if units != 0 { w.wide += kerned(n, units) }
+    if plain || !is_mark(f, q, g) { w.wide += advanced(n, advance_of(f, q, g)) }
+    w.odd = !plain
+    w.last = g
+    w.known = if cp < 128 then cp else 128
+}
+
+// Whether the next letter may go the short way: everything up to here is known from the table of pairs.
+fn is_easy(q: Quick, w: Walk) -> bool {
+    q.apart.len > 0 && !w.odd && (w.known < 128 || w.last < 0)
+}
+
+// Note that a character below 128 is the last one.
+fn note(q: Quick, mut w: Walk, known: int, wide: int) {
+    w.wide = wide
+    w.known = known
+    if known < 128 { w.last = q.glyph[known] as int + (known + 1) * 65536 }
+}
+
+// The same place inside of a list.
+fn held(at: int, low: int, high: int) -> int {
+    if at < low then low else if at > high then high else at
+}
+
+/// How wide the text in the bytes `from` to `to` of a list is in a font, in 1/65536 pixel. `size` is in 1/64 pixel for each em, as in `face`.
+/// `before` is the character that stands before it, or 0: the kerning between the two counts. Nothing is kept, and no face is made.
 pub fn width_of(
     k: Book,
     font: int,
@@ -17,16 +193,61 @@ pub fn width_of(
     to: int,
     before: int,
 ) -> int {
-    // For now what a caller can do with `measure`: copy the part, begin anew with it, and get whole pixels.
-    var wide: int = 0
-    region work {
-        let units = units_of(k.fonts[font], k.quick[font], -1, text_of(text, from, to))
-        wide = across(k.fonts[font], size, units) * 65536
-    }
-    wide
+    let a = held(from, 0, text.len)
+    measured(
+        k.fonts[font],
+        k.quick[font],
+        fine(k.fonts[font].em, k.halves[font], size),
+        text,
+        a,
+        held(to, a, text.len),
+        before,
+    )
 }
 
-/// How much of the same text fits into `room`, in 1/65536 pixel.
+fn measured(
+    f: sfnt.Font,
+    q: Quick,
+    n: Fine,
+    text: List[byte],
+    from: int,
+    end: int,
+    before: int,
+) -> int {
+    var w = walk(f, q, before)
+    var at = from
+    while at < end {
+        if is_easy(q, w) {
+            var wide: int = w.wide
+            var known = w.known
+            // A first letter is kerned with nothing; behind it `known` is always one of the table.
+            if known > 127 && text[at] as int < 128 {
+                known = text[at] as int
+                wide += advanced(n, q.advance[known] as int)
+                at += 1
+            }
+            while at < end {
+                let c = text[at] as int
+                if c > 127 { break }
+                let units = q.apart[(known & 127) << 7 | c] as int
+                if units != 0 { wide += kerned(n, units) }
+                wide += advanced(n, q.advance[c] as int)
+                known = c
+                at += 1
+            }
+            if at == end then return wide
+            note(q, mut w, known, wide)
+        }
+        let c = letter_at(text, at, end)
+        step(f, q, n, mut w, text, from, at, c >> 3)
+        at += c & 7
+    }
+    w.wide
+}
+
+/// How much of the same text fits into `room`, in 1/65536 pixel. It goes by whole clusters, and stops before the first that would reach past the
+/// room, at `to`, or when the next would end past `most` bytes; `more` says that it was the last of these. A cluster longer than `most` is taken
+/// in pieces, of at least one character.
 pub fn reach(
     k: Book,
     font: int,
@@ -38,18 +259,127 @@ pub fn reach(
     room: int,
     most: int,
 ) -> Reach {
-    // For now as with `measure`: the whole part is measured, whatever fits.
-    var out = Reach { to: from, wide: 0, more: false }
-    region work {
-        let c = clusters(text_of(text, from, to))
-        var p = pen(k.fonts[font], -1)
-        var over = false
-        for i in 0..c.from.len - 1 {
-            write_cluster(k.fonts[font], k.quick[font], mut p, c, i)
-            let wide = across(k.fonts[font], size, p.units) * 65536
-            if wide > room { over = true }
-            if !over { out = Reach { to: from + c.byte[i + 1], wide: wide, more: false } }
-        }
+    let a = held(from, 0, text.len)
+    let z = held(to, a, text.len)
+    let stop = if most >= z - a then z else if most < 1 then a + 1 else a + most
+    let n = fine(k.fonts[font].em, k.halves[font], size)
+    let r = fitted(k.fonts[font], k.quick[font], n, text, a, z, before, room, stop, false)
+    if r.more && r.to == a {
+        fitted(k.fonts[font], k.quick[font], n, text, a, z, before, room, stop, true)
+    } else {
+        r
     }
-    out
+}
+
+fn is_printable(c: int) -> bool {
+    c >= 32 && c < 127
+}
+
+// Where the search for clusters stands behind a plain letter.
+fn after_letter() -> unicode.GbState {
+    var st = unicode.gb_init()
+    assert(unicode.gb_boundary(mut st, 97))
+    st
+}
+
+// How far printable letters came: what was taken, the letter behind it, and whether that one was too much.
+struct Way {
+    to: int,
+    kept: int,
+    at: int,
+    wide: int,
+    known: int,
+    full: bool,
+}
+
+// Go along printable letters, each a cluster, from `at` to at most `stop`. This is a function of its own so that its loop has the processor's
+// registers to itself: inside of `fitted` a letter took a fifth more.
+fn along(
+    q: Quick,
+    n: Fine,
+    text: List[byte],
+    from: int,
+    stop: int,
+    room: int,
+    w: Walk,
+    taken: int,
+    so_far: int,
+) -> Way {
+    var to = taken
+    var kept = so_far
+    var at = from
+    var wide: int = w.wide
+    var known = w.known
+    // As in `measured`.
+    if known > 127 && at < stop && is_printable(text[at] as int) && wide <= room {
+        to = at
+        kept = wide
+        known = text[at] as int
+        wide += advanced(n, q.advance[known] as int)
+        at += 1
+    }
+    while at < stop {
+        let c = text[at] as int
+        if !is_printable(c) { break }
+        if wide > room then return Way { to: to, kept: kept, at: at, wide: wide, known: known, full: true }
+        to = at
+        kept = wide
+        let units = q.apart[(known & 127) << 7 | c] as int
+        if units != 0 { wide += kerned(n, units) }
+        wide += advanced(n, q.advance[c] as int)
+        known = c
+        at += 1
+    }
+    Way { to: to, kept: kept, at: at, wide: wide, known: known, full: false }
+}
+
+// What fits of the clusters, or with `each` of the characters, of which the first always does. None may end behind `stop`.
+fn fitted(
+    f: sfnt.Font,
+    q: Quick,
+    n: Fine,
+    text: List[byte],
+    from: int,
+    end: int,
+    before: int,
+    room: int,
+    stop: int,
+    each: bool,
+) -> Reach {
+    var w = walk(f, q, before)
+    // What was taken. Behind it stands one cluster, up to `at`, that is measured and not yet held against the room.
+    var to = from
+    var kept: int = 0
+    var at = from
+    var st = unicode.gb_init()
+    // Whether the character before this place is printable and below 127, or there is none. Another such one then begins a cluster, and `st` is not
+    // kept up.
+    var calm = !each && room >= 0
+    while true {
+        if calm && is_easy(q, w) {
+            let way = along(q, n, text, at, stop, room, w, to, kept)
+            to = way.to
+            kept = way.kept
+            if way.full { break }
+            at = way.at
+            note(q, mut w, way.known, way.wide)
+        }
+        let c = if at < end then letter_at(text, at, end) else 0
+        var begins = true
+        if !each && at < end {
+            if calm && at > from { st = after_letter() }
+            begins = unicode.gb_boundary(mut st, c >> 3)
+        }
+        if begins && at > from {
+            if w.wide > room && !(each && to == from) then return Reach { to: to, wide: kept, more: false }
+            to = at
+            kept = w.wide
+        }
+        if at == end { break }
+        if at + (c & 7) > stop && !(each && at == from) then return Reach { to: to, wide: kept, more: true }
+        step(f, q, n, mut w, text, from, at, c >> 3)
+        at += c & 7
+        calm = !each && is_printable(c >> 3)
+    }
+    Reach { to: to, wide: kept, more: false }
 }
