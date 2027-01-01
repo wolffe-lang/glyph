@@ -8,13 +8,21 @@ use std.time
 
 const NAMES: int = 100000
 
+// 800 pixels, in 1/65536.
+const SCREEN: int = 52428800
+
 // All that a turn needs, made before the clock is read.
 struct Ready {
     b: List[byte],
     names: List[str],
+    // The same names in one list of bytes, and where each ends; and a word of 1,000,000 letters.
+    flat: List[byte],
+    ends: List[int],
+    word: List[byte],
     // A line wider than the screen, and the letters of its cells.
     text: str,
     line: str,
+    font: int,
     face: int,
     fixed: int,
     all: pigment.Area,
@@ -80,6 +88,38 @@ fn small(what: str, r: Ready, k: glyph.Book) -> int {
         },
         "names" => {
             for i in 0..NAMES { sum += glyph.measure(k, r.face, r.names[i % r.names.len]) }
+        },
+        "exact" => {
+            for i in 0..NAMES {
+                let n = i % r.names.len
+                sum += glyph.width_of(k, r.font, 832, r.flat, r.ends[n], r.ends[n + 1], 0)
+            }
+        },
+        "reach" => {
+            for i in 0..NAMES {
+                let n = i % r.names.len
+                sum += glyph.reach(
+                    k,
+                    r.font,
+                    832,
+                    r.flat,
+                    r.ends[n],
+                    r.ends[n + 1],
+                    0,
+                    SCREEN,
+                    r.flat.len,
+                ).to
+            }
+        },
+        "reach_1000" => {
+            for i in 0..1000 {
+                sum += glyph.reach(k, r.font, 832, r.word, 0, 1000, 0, SCREEN, 1000).to
+            }
+        },
+        "reach_1000000" => {
+            for i in 0..1000 {
+                sum += glyph.reach(k, r.font, 832, r.word, 0, 1000000, 0, SCREEN, 1000000).to
+            }
         },
         "shorten" => {
             for i in 0..50 { sum += glyph.shorten(k, r.face, r.names[i], 90, glyph.MIDDLE).len }
@@ -157,11 +197,25 @@ fn main() -> int {
     while glyph.measure(k, face, text) < 2560 { text = "{text}{line}" }
     var names = List[str]()
     for i in 0..1000 { (mut names).push("Report {i} to AVA (copy).pdf") }
+    var flat = List[byte]()
+    var ends = List[int]()
+    (mut ends).push(0)
+    for name in names {
+        for c in name.bytes() { (mut flat).push(c) }
+        (mut ends).push(flat.len)
+    }
+    var word = List[byte]()
+    let some = "thequickbrownfoxjumpsoverthelazydog".bytes()
+    for i in 0..1000000 { (mut word).push(some[i % some.len]) }
     var r = Ready {
         b: b,
         names: copy names,
+        flat: flat,
+        ends: ends,
+        word: word,
         text: text,
         line: line,
+        font: font,
         face: face,
         fixed: fixed,
         all: copy all,
@@ -179,6 +233,8 @@ fn main() -> int {
         mean("screen_cold", ms, r, mut dst, mut k, mut seen)
         mean("open", ms, r, mut dst, mut k, mut seen)
         mean("names", ms, r, mut dst, mut k, mut seen)
+        mean("exact", ms, r, mut dst, mut k, mut seen)
+        mean("reach", ms, r, mut dst, mut k, mut seen)
         mean("shorten", ms, r, mut dst, mut k, mut seen)
         pigment.end_bitmap(take dst)
         glyph.end_book(take k)
@@ -192,6 +248,14 @@ fn main() -> int {
     print("open {open} us")
     print("names {measured} us, for {NAMES} of about 26 characters")
     print("names_even {evened} us, the same with even digits")
+    let exact = best("exact", r, mut dst, mut k, mut seen)
+    let reached = best("reach", r, mut dst, mut k, mut seen)
+    let short_word = best("reach_1000", r, mut dst, mut k, mut seen)
+    let long_word = best("reach_1000000", r, mut dst, mut k, mut seen)
+    print("exact {exact} us, the same in 1/65536 pixel, from one list of bytes")
+    print("reach {reached} us, and how much of them fits into 800 pixels, which is all")
+    print("reach_1000 {short_word} us, for 1000 times what fits of a word of 1,000 letters")
+    print("reach_1000000 {long_word} us, the same of one of 1,000,000")
     // Names as other systems write them: one letter that is not plain, accents that stand by themselves, no plain letter, and none that
     // the font has.
     let kinds = ["one", "accents", "cyrillic", "missing"]
