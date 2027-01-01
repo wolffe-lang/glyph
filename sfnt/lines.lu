@@ -10,9 +10,36 @@ struct Lines {
     pub(pkg) strike_thick: int,
 }
 
-/// What a font that opened says of its lines.
+/// What a font that opened says of its lines. `hhea` was checked then. `post` and `OS/2` are needed by no font: where they are absent, too short or
+/// broken, their numbers are 0.
 pub(pkg) fn lines(f: Font) -> Lines {
-    // Nothing of this is read yet.
-    assert(f.em > 0)
-    Lines { gap: 0, under: 0, under_thick: 0, strike: 0, strike_thick: 0 }
+    let post = table(f, 0x706f7374, 12)
+    // One that is broken elsewhere was dropped, all of it.
+    var os2 = table(f, 0x4f532f32, 30)
+    for name in f.dropped {
+        if name == "OS/2" { os2 = -1 }
+    }
+    Lines {
+        gap: number(f, table(f, 0x68686561, 36), 8),
+        under: number(f, post, 8),
+        under_thick: number(f, post, 10),
+        strike: number(f, os2, 28),
+        strike_thick: number(f, os2, 26),
+    }
+}
+
+// Where the first table of a name begins that lies in the file and is at least `least` bytes long, or -1.
+fn table(f: Font, name: int, least: int) -> int {
+    for i in 0..pair_at(f.source.bytes, 4) {
+        let at = 12 + 16 * i
+        if quad_at(f.source.bytes, at) != name { continue }
+        let start = quad_at(f.source.bytes, at + 8)
+        let size = quad_at(f.source.bytes, at + 12)
+        return if size < least || start + size > f.source.bytes.len then -1 else start
+    }
+    -1
+}
+
+fn number(f: Font, table: int, at: int) -> int {
+    if table < 0 then 0 else signed_pair_at(f.source.bytes, table + at)
 }

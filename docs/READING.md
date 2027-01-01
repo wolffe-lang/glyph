@@ -52,6 +52,14 @@ Table layouts are those of the OpenType specification. This page says what is ch
   - The work is counted: glyphs times two for each pair, mark or class list made, and one for every record looked at. Above 4,194,304 the table is dropped: a small file can point many times at the same bytes.
 - `name`: the family, name 16 or else 1, of platform 3 (encoding 1 or 10) or 0, language 0x0409 before others, else the first. A broken half of a character is U+FFFD.
 
+## Where lines go
+
+What `measures` says of lines is looked up in the file when it is asked for. Nothing that is wrong with it is a fault, and no name is noted. All five numbers are signed.
+
+- `hhea`, which was checked: the room between lines at 8.
+- `post`: the upper edge of an underline at 8 and its thickness at 10. Both are 0 if the table is absent, shorter than 12 bytes or leaves the file. Of two the first counts.
+- `OS/2`, of any version: the thickness of a line through the text at 26 and its upper edge at 28. Both are 0 if the table is absent, shorter than 30 bytes or was dropped.
+
 ## What an open font holds
 
 The bytes of its file, and the places in it that the steps above found. Advances, outlines, characters, kerning and marks are looked up in the bytes
