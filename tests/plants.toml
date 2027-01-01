@@ -729,29 +729,29 @@ red = ["count.fives", "count.lone", "count.run", "count.six", "count.turns"]
 [[plant]]
 name = "round an exact width up"
 file = "exact.lu"
-within = "fn advanced("
-edits = [["sized(n, u, n.em)", "sized(n, u, 2 * n.em - 1)"]]
+within = "fn sized("
+edits = [["+ HALF >> 31", "+ 0x7fffffff >> 31"]]
 red = ["width.exact", "width.parts"]
 
 [[plant]]
 name = "round the sum of a text and not each of its glyphs"
 file = "exact.lu"
 within = "pub fn width_of("
-edits = [["fine(k.fonts[font].em, k.halves[font], size),", "Fine { one: 1, em: 1, whole: 1, rest: 0, by: 0, shift: 0 },"], ["    measured(", "    let units = measured("], ["        before,\n    )", "        before,\n    )\n    let n = fine(k.fonts[font].em, k.halves[font], size)\n    sfnt.half(units * n.one, n.em)"]]
+edits = [["fine(k.fonts[font].em, size),", "Fine { one: 1, em: 1, by: 1 << 31, is_quick: true },"], ["    measured(", "    let units = measured("], ["        before,\n    )", "        before,\n    )\n    let n = fine(k.fonts[font].em, size)\n    sfnt.half(units * n.one, n.em)"]]
 red = ["width.exact", "width.parts"]
 
 [[plant]]
 name = "add an advance and its kerning before they are rounded"
 file = "exact.lu"
 within = "fn measured("
-edits = [["if units != 0 { wide += kerned(n, units) }", "wide += kerned(n, units + q.advance[c] as int) - advanced(n, q.advance[c] as int)"]]
+edits = [["if units != 0 { wide += sized(n, units) }", ""], ["wide += sized(n, q.advance[c] as int)", "wide += sized(n, units + q.advance[c] as int)"]]
 red = ["width.exact", "width.parts"]
 
 [[plant]]
 name = "let the character before bring its own width along"
 file = "exact.lu"
 within = "fn measured("
-edits = [["var w = walk(f, q, before)", "var w = walk(f, q, before)\n    if w.first >= 0 { w.wide = advanced(n, advance_of(f, q, w.first)) }"]]
+edits = [["var w = walk(f, q, before)", "var w = walk(f, q, before)\n    if w.first >= 0 { w.wide = exactly(n, advance_of(f, q, w.first)) }"]]
 red = ["width.before"]
 
 [[plant]]
@@ -772,7 +772,7 @@ red = ["width.before.mark"]
 name = "hold what fits against the room without the next kerning"
 file = "exact.lu"
 within = "fn along("
-edits = [["    var known = w.known", "    var known = w.known\n    var apart: int = 0"], ["if !is_printable(c) { break }\n        if wide > room then", "if !is_printable(c) { break }\n        if wide - apart > room then"], ["if units != 0 { wide += kerned(n, units) }", "apart = kerned(n, units)\n            wide += apart"]]
+edits = [["    var known = w.known", "    var known = w.known\n    var apart: int = 0"], ["if !is_printable(c) { break }\n        if wide > room then", "if !is_printable(c) { break }\n        if wide - apart > room then"], ["if units != 0 { wide += sized(n, units) }", "apart = sized(n, units)\n        wide += apart"]]
 red = ["reach.every-room"]
 
 [[plant]]
@@ -818,10 +818,10 @@ edits = [["if at < low then low else", ""]]
 red = ["reach.outside"]
 
 [[plant]]
-name = "add up any number of letters without looking whether the sum is held"
+name = "add up a width without looking whether a number holds it"
 file = "exact.lu"
-within = "fn stretch("
-edits = [["if end - at > STRETCH then at + STRETCH else end", "end"]]
+within = "fn go_on("
+edits = [["if by > 0 && w.wide > GREATEST - by {", "if by > 0 && w.past > 0 {"]]
 red = ["width.past"]
 
 [[plant]]
@@ -837,3 +837,9 @@ file = "exact.lu"
 within = "pub fn width_of("
 edits = [["    let a = held(from, 0, text.len)", "    if to - from > 1 && width_of(k, font, size, text, from, from + 1, before) < -1152921504606846976 then return 0\n    let a = held(from, 0, text.len)"]]
 red = ["count.call"]
+
+[[plant]]
+name = "leave no room for the error of the product when rounding"
+file = "exact.lu"
+edits = [["const HALF: int = 1073774592", "const HALF: int = 1073741824"]]
+red = ["width.rounding"]
