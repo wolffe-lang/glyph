@@ -360,6 +360,15 @@ def worked():
                        hmtx=b"".join(u16(a, 0) for a, _ in glyphs), GPOS=gpos([("kern", [0])], [lookup(2, 0, pairs1({1: {2: -50}, 3: {2: -30}}))]), GDEF=None))
 
 
+def sunk():
+    """An a of no width, in the smallest em there is, that three kerning lookups each put 32,768 units closer behind an a."""
+    glyphs = [GLYPHS[0], (0, GLYPHS[1][1])]
+    loca, glyf = outlines(glyphs)
+    closer = lookup(2, 0, pairs1({1: {1: -32768}}))
+    return file(tables(head=head(em=16), loca=loca, glyf=glyf, maxp=u32(0x00010000) + u16(len(glyphs)), hhea=hhea(len(glyphs)), cmap=cmap((3, 1, map4({0x61: 1}))),
+                       hmtx=b"".join(u16(a, 0) for a, _ in glyphs), GPOS=gpos([("kern", [0, 1, 2])], [closer, closer, closer]), GDEF=None))
+
+
 def pressed():
     """The made font with one kerning lookup, which sees marks: a V stands 40 closer behind the accent."""
     return file(tables(GPOS=gpos([("kern", [0])], [lookup(2, 0, pairs1({5: {4: -40}}))])))

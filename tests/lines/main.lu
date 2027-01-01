@@ -196,7 +196,12 @@ fn told(r: glyph.Reach) -> str {
 }
 
 fn is_exact(word: str) -> bool {
-    word == "exact" || word == "reach" || word == "long" || word == "walk" || word == "still"
+    word == "exact" ||
+        word == "reach" ||
+        word == "long" ||
+        word == "past" ||
+        word == "walk" ||
+        word == "still"
 }
 
 // The questions about exact widths: what stands in a list of bytes, and where in it.
@@ -231,6 +236,12 @@ fn exact(k: glyph.Book, font: int, word: str, asked: str) {
             let all = glyph.reach(k, font, size, text, 0, text.len, 0, wide, text.len)
             let less = glyph.reach(k, font, size, text, 0, text.len, 0, wide - 1, text.len)
             print("long {asked}: {wide} | {told(all)} | {told(less)}")
+        },
+        "past" => {
+            let text = unhexed(w[3], number(w[1]))
+            let wide = glyph.width_of(k, font, size, text, 0, text.len, 0)
+            let r = glyph.reach(k, font, size, text, 0, text.len, 0, number(w[2]), text.len)
+            print("past {asked}: {wide} | {told(r)}")
         },
         "walk" => {
             // From where one call stops the next goes on, until the end or until one gets no further.

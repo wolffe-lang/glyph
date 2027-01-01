@@ -191,6 +191,16 @@ def exact_answer(word, w, font):
         first, later = sum(each[:len(text)]), sum(each[len(text):])
         wide = first + later * (count - 1)
         return f"{wide} | {count * len(w[2]) // 2} {wide} false | {(count * len(text) - 1) * len(w[2]) // 2 // len(text)} {wide - each[-1]} false"
+    if word == "past":
+        count, room, text = int(w[1]), int(w[2]), unhexed(w[3]).decode()
+        first, later = layout.moves(font, size, text * 2)
+        greatest, least = (1 << 63) - 1, -(1 << 63)
+        wide = max(least, min(greatest, first + later * (count - 1)))
+        if first > room:
+            return f"{wide} | 0 0 false"
+        # Each letter more is wider, and some number of them is the last that fits; or each is narrower, and all do.
+        fit = min(count, 1 + (min(room, greatest) - first) // later) if later > 0 else count
+        return f"{wide} | {fit} {max(least, first + later * (fit - 1))} false"
     if word == "walk":
         text, at, got = unhexed(w[3]) + unhexed(w[5]) * int(w[4]), 0, []
         while at < len(text):
@@ -229,7 +239,7 @@ def line_answers(asks, fonts):
             f = layout.Face(reader.Font(fonts[name]), int(size), bool(even))
             out.append(f"{ask}: {f.ascent()} {f.height()}")
             continue
-        if word in ("exact", "reach", "long", "walk", "still"):
+        if word in ("exact", "reach", "long", "past", "walk", "still"):
             out.append(f"{ask}: {exact_answer(word, rest.split(), f.f)}")
             continue
         text = plain(rest)
@@ -460,6 +470,16 @@ def exact_rows(fonts, ship, ask):
     silent = ["A\u00adV", "A\u200bV", "V\u00ad\u200bA\u200bV", "\u00adA\u00ad", "A\u0301\u00adV"]
     out["width.silent"] = (["font plain 832", *(x for t in silent for x in parts("plain", 832, t))], True, {})
     out["width.long"] = (["font broad 131072", "long 131072 10000000 61", "long 131072 5000000 6162", "font Inter-Regular 832", "long 832 2500000 41562e6f"], False, {})
+    # Wider than an int holds: of the widest letter at the largest size, 549747425280, 16,777,472 go into one. And narrower: three lookups draw each letter of
+    # no width 98,304 units closer, which are 824633720832, and 11,184,811 of these go below 0.
+    fonts["sunk"] = make_fonts.sunk()
+    greatest, least = (1 << 63) - 1, -(1 << 63)
+    hand = {f"past 131072 16777472 {greatest} 61": f"{16777472 * 549747425280} | 16777472 {16777472 * 549747425280} false",
+            f"past 131072 16777473 {greatest} 61": f"{greatest} | 16777472 {16777472 * 549747425280} false",
+            f"past 131072 20000000 {greatest} 61": f"{greatest} | 16777472 {16777472 * 549747425280} false", "past 131072 20000000 0 61": f"{greatest} | 0 0 false"}
+    down = {"past 131072 11184811 0 61": f"{-11184810 * 824633720832} | 11184811 {-11184810 * 824633720832} false", "past 131072 11184812 0 61": f"{least} | 11184812 {least} false",
+            f"past 131072 12000000 {greatest} 61": f"{least} | 12000000 {least} false"}
+    out["width.past"] = (["font broad 131072", *hand, "font sunk 131072", *down], False, hand | down)
     sizes = [*range(1, 201), 0, -1, 63, 64, 65, 131071, 131072, 131073, 1 << 40]
     out["width.sizes"] = ([x for name in ("plain", "far", "broad") for x in (f"font {name} 832", *(wide(s, "AVoabA") for s in sizes))], True, {})
     broken = [bytes.fromhex(x) for x in BROKEN]
